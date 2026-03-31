@@ -1,0 +1,108 @@
+{% load num_filters %}
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Truy Xuất Nguồn Gốc — {{ batch.batch_code }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+
+<body>
+    <div class="trace-page">
+        <div class="trace-card">
+            <div class="trace-header">
+                <div style="font-size:40px;margin-bottom:8px">☕</div>
+                <div class="trace-batch-code">{{ batch.batch_code }}</div>
+                <div style="color:var(--text-secondary);font-size:13px;margin-top:4px">Truy Xuất Nguồn Gốc Cà Phê</div>
+            </div>
+
+            <div class="trace-section">
+                <div class="trace-section-title">Thông tin mẻ rang</div>
+                <div class="trace-row">
+                    <span class="trace-label">Ngày rang</span>
+                    <span class="trace-value">{{ batch.roast_date }}</span>
+                </div>
+                <div class="trace-row">
+                    <span class="trace-label">Profile</span>
+                    <span class="trace-value">{{ batch.profile_name|default:"—" }}</span>
+                </div>
+                <div class="trace-row">
+                    <span class="trace-label">Máy rang</span>
+                    <span class="trace-value">{{ batch.machine.name }}</span>
+                </div>
+                <div class="trace-row">
+                    <span class="trace-label">Nhân viên</span>
+                    <span class="trace-value">{{ batch.roaster.get_full_name|default:batch.roaster.username }}</span>
+                </div>
+                <div class="trace-row">
+                    <span class="trace-label">Thời gian rang</span>
+                    <span class="trace-value">{{ batch.roast_duration }} phút</span>
+                </div>
+                <div class="trace-row">
+                    <span class="trace-label">Nhiệt độ</span>
+                    <span class="trace-value">{{ batch.temperature_start }}°C → {{ batch.temperature_end }}°C</span>
+                </div>
+            </div>
+
+            <div class="trace-section">
+                <div class="trace-section-title">Kiểm tra chất lượng</div>
+                <div class="trace-row">
+                    <span class="trace-label">Điểm QC</span>
+                    <span class="trace-value">
+                        <span
+                            class="badge {% if batch.qc_score >= 80 %}badge-success{% elif batch.qc_score >= 60 %}badge-warning{% else %}badge-danger{% endif %}">
+                            {{ batch.qc_score }}/100
+                        </span>
+                    </span>
+                </div>
+                {% if batch.qc_note %}
+                <div class="trace-row">
+                    <span class="trace-label">Ghi chú</span>
+                    <span class="trace-value">{{ batch.qc_note }}</span>
+                </div>
+                {% endif %}
+                <div class="trace-row">
+                    <span class="trace-label">Hao hụt</span>
+                    <span class="trace-value">{{ batch.loss_percent|fmtnum:1 }}%</span>
+                </div>
+            </div>
+
+            <div class="trace-section">
+                <div class="trace-section-title">🌿 Nguồn gốc nguyên liệu</div>
+                {% for u in usages %}
+                <div
+                    style="background:var(--bg-secondary);border-radius:var(--radius-sm);padding:12px;margin-bottom:8px">
+                    <div class="trace-row">
+                        <span class="trace-label">Lô</span>
+                        <span class="trace-value">{{ u.green_bean_lot.lot_code }}</span>
+                    </div>
+                    <div class="trace-row">
+                        <span class="trace-label">Xuất xứ</span>
+                        <span class="trace-value">{{ u.green_bean_lot.origin }}</span>
+                    </div>
+                    <div class="trace-row">
+                        <span class="trace-label">Nhà cung cấp</span>
+                        <span class="trace-value">{{ u.green_bean_lot.supplier }}</span>
+                    </div>
+                    <div class="trace-row">
+                        <span class="trace-label">Sử dụng</span>
+                        <span class="trace-value">{{ u.quantity_used_kg|fmtnum:1 }} kg</span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div
+                style="text-align:center;padding-top:16px;border-top:1px solid var(--border);color:var(--text-secondary);font-size:12px">
+                Coffee Roaster Management System<br>
+                Verified Traceability ✓
+            </div>
+        </div>
+    </div>
+</body>
+
+</html>

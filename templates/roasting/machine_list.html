@@ -1,0 +1,443 @@
+{% extends 'base.html' %}
+{% load num_filters %}
+{% load static %}
+{% block title %}Máy Rang{% endblock %}
+{% block page_title %}⚙️ Quản Lý Máy Rang{% endblock %}
+{% block page_actions %}
+<select id="monthFilter" class="form-select" style="width:auto;min-width:160px" onchange="filterMonth(this.value)">
+    {% for opt in month_options %}
+    <option value="{{ opt.value }}" {% if opt.selected %}selected{% endif %}>{{ opt.label }}</option>
+    {% endfor %}
+</select>
+{% endblock %}
+{% block content %}
+
+<!-- Machine Infographic Cards -->
+<div class="machine-cards">
+    {% for mc in machine_data %}
+    <div class="machine-card">
+        <div class="mc-header">
+            <div class="mc-img-wrap">
+                <img src="{{ mc.image_path }}" alt="{{ mc.name }}" class="mc-img">
+            </div>
+            <div class="mc-info">
+                <h3 class="mc-name">{{ mc.name }}</h3>
+                <div class="mc-specs">
+                    <span>{{ mc.batch_cap|fmtnum:0 }}kg/mẻ</span>
+                    <span>{{ mc.cycle_min }} phút/mẻ</span>
+                    <span>{{ mc.daily_hours }}h/ngày</span>
+                    <span>{{ mc.color }}</span>
+                </div>
+            </div>
+        </div>
+        <div class="mc-body">
+            <!-- Capacity Bar (proportional) -->
+            <div class="cap-chart">
+                <div class="cap-head">
+                    <span class="cap-label">Công suất sử dụng</span>
+                    <span class="cap-pct-label">{{ mc.util_pct|fmtnum:1 }}%</span>
+                </div>
+                <div class="cap-bar-track">
+                    <div class="cap-bar-used" style="width:{{ mc.util_pct_css }}%"></div>
+                </div>
+                <div class="cap-bar-legend">
+                    <span class="cap-actual">🔵 {{ mc.output }} kg thực tế</span>
+                    <span class="cap-max">⬜ {{ mc.max_cap }} kg cực đại</span>
+                </div>
+            </div>
+            <div class="mc-stats">
+                <div class="mc-stat">
+                    <div class="mc-stat-val">{{ mc.batch_count }}</div>
+                    <div class="mc-stat-lbl">Mẻ rang</div>
+                </div>
+                <div class="mc-stat">
+                    <div class="mc-stat-val">{{ mc.yield_badge|safe }}</div>
+                    <div class="mc-stat-lbl">Yield TB</div>
+                </div>
+                <div class="mc-stat">
+                    <div class="mc-stat-val" style="color:#60a5fa">{{ mc.util_pct|fmtnum:1 }}%</div>
+                    <div class="mc-stat-lbl">Công suất</div>
+                </div>
+            </div>
+            {% if mc.last_maint_date %}
+            <div class="mc-maint">🔧 Bảo trì gần nhất: {{ mc.last_maint_date }} — {{ mc.last_maint_type }}</div>
+            {% else %}
+            <div class="mc-maint">🔧 Chưa có lịch sử bảo trì</div>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Daily Output + Capacity Chart -->
+<div class="card" style="margin:16px 0;padding:16px">
+    <h3 style="margin:0 0 12px;font-size:15px;color:var(--text-primary)">📈 Sản Lượng vs Công Suất Máy — Theo Ngày</h3>
+    <canvas id="machineChart" height="120"></canvas>
+</div>
+
+<!-- Maintenance Section -->
+<div style="display:flex;gap:4px;margin-bottom:0">
+    <button class="tab-btn active" onclick="switchTab('history')" id="tabHistory">📋 Lịch Sử Bảo Trì</button>
+    <button class="tab-btn" onclick="switchTab('add')" id="tabAdd">➕ Khai Báo Mới</button>
+</div>
+
+<div class="card tab-content" id="panelHistory" style="border-top-left-radius:0">
+    <div class="data-table-container">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Ngày</th>
+                    <th>Máy</th>
+                    <th>Loại</th>
+                    <th>Số lượng</th>
+                    <th>Mô tả</th>
+                    <th>Chi phí</th>
+                    <th>Người tạo</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in recent_logs %}
+                <tr>
+                    <td><strong>{{ log.log_date|date:"d/m/Y" }}</strong></td>
+                    <td>{{ log.machine.name }}</td>
+                    <td>{{ log.get_log_type_display }}</td>
+                    <td>{{ log.quantity|default:"-" }}</td>
+                    <td>{{ log.description }}</td>
+                    <td class="fmt-cost" data-val="{{ log.cost|fmtnum:0 }}">{{ log.cost|fmtnum:0 }}đ</td>
+                    <td>{{ log.created_by.get_full_name|default:log.created_by.username }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" style="text-align:center;color:var(--text-secondary)">Chưa có lịch sử bảo trì</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card tab-content" id="panelAdd" style="display:none;border-top-left-radius:0;padding:20px">
+    <form method="post" action="{% url 'maintenance_create' %}">
+        {% csrf_token %}
+        <div class="form-grid">
+            <div class="form-group">
+                <label>📅 Ngày *</label>
+                <input type="date" name="log_date" class="form-input" required>
+            </div>
+            <div class="form-group">
+                <label>⚙️ Máy rang *</label>
+                <select name="machine" class="form-select" required>
+                    {% for m in machines %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>📋 Loại *</label>
+                <select name="log_type" class="form-select" required>
+                    <option value="repair">🔧 Sửa chữa / Thay thế</option>
+                    <option value="gas">⛽ Mua thêm gas</option>
+                    <option value="equipment">🛠️ Mua thiết bị</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>📦 Số lượng</label>
+                <input type="text" name="quantity" class="form-input" placeholder="VD: 2 bình gas, 3 cái...">
+            </div>
+            <div class="form-group">
+                <label>💰 Chi phí (VNĐ)</label>
+                <input type="text" name="cost" id="costInput" class="form-input" value="0" inputmode="numeric">
+            </div>
+            <div class="form-group" style="grid-column:1/-1">
+                <label>📝 Mô tả chi tiết *</label>
+                <textarea name="description" class="form-input" rows="3" required
+                    placeholder="Mô tả chi tiết công việc bảo trì..."></textarea>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="margin-top:12px">💾 Lưu</button>
+    </form>
+</div>
+
+<style>
+    .machine-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+        gap: 16px;
+        margin-bottom: 16px
+    }
+
+    .machine-card {
+        background: var(--bg-primary);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        overflow: hidden
+    }
+
+    .mc-header {
+        display: flex;
+        gap: 16px;
+        padding: 16px;
+        border-bottom: 1px solid var(--border);
+        background: var(--bg-secondary)
+    }
+
+    .mc-img-wrap {
+        width: 100px;
+        height: 100px;
+        border-radius: var(--radius-sm);
+        overflow: hidden;
+        flex-shrink: 0;
+        background: rgba(255, 255, 255, 0.1)
+    }
+
+    .mc-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover
+    }
+
+    .mc-info {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: center
+    }
+
+    .mc-name {
+        font-size: 18px;
+        font-weight: 700;
+        margin: 0 0 6px;
+        color: var(--text-primary)
+    }
+
+    .mc-specs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px
+    }
+
+    .mc-specs span {
+        padding: 2px 8px;
+        background: rgba(148, 163, 184, 0.15);
+        border-radius: 10px;
+        font-size: 11px;
+        color: var(--text-secondary)
+    }
+
+    .mc-body {
+        padding: 16px
+    }
+
+    /* Capacity bar — proportional */
+    .cap-chart {
+        margin-bottom: 14px
+    }
+
+    .cap-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 6px
+    }
+
+    .cap-label {
+        font-size: 12px;
+        color: var(--text-secondary)
+    }
+
+    .cap-pct-label {
+        font-size: 14px;
+        font-weight: 700;
+        color: #60a5fa
+    }
+
+    .cap-bar-track {
+        height: 24px;
+        background: rgba(148, 163, 184, 0.18);
+        border-radius: 6px;
+        overflow: hidden;
+        position: relative
+    }
+
+    .cap-bar-used {
+        height: 100%;
+        background: linear-gradient(90deg, #3b82f6, #60a5fa);
+        border-radius: 6px;
+        transition: width .6s ease;
+        min-width: 3px
+    }
+
+    .cap-bar-legend {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 5px;
+        font-size: 11px
+    }
+
+    .cap-actual {
+        color: #60a5fa;
+        font-weight: 600
+    }
+
+    .cap-max {
+        color: var(--text-secondary)
+    }
+
+    /* Stats */
+    .mc-stats {
+        display: flex;
+        gap: 12px;
+        margin-bottom: 14px
+    }
+
+    .mc-stat {
+        flex: 1;
+        text-align: center;
+        padding: 10px;
+        background: var(--bg-secondary);
+        border-radius: var(--radius-sm)
+    }
+
+    .mc-stat-val {
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--text-primary)
+    }
+
+    .mc-stat-lbl {
+        font-size: 11px;
+        color: var(--text-secondary);
+        margin-top: 2px
+    }
+
+    .mc-maint {
+        font-size: 12px;
+        color: var(--text-secondary);
+        padding: 8px 10px;
+        background: rgba(148, 163, 184, 0.08);
+        border-radius: var(--radius-sm)
+    }
+
+    /* Tabs */
+    .tab-btn {
+        padding: 10px 20px;
+        background: var(--bg-secondary);
+        border: 1px solid var(--border);
+        border-bottom: none;
+        border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+        color: var(--text-secondary);
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        transition: all 0.2s
+    }
+
+    .tab-btn:hover {
+        background: var(--bg-tertiary)
+    }
+
+    .tab-btn.active {
+        background: var(--bg-primary);
+        color: var(--text-primary);
+        border-color: var(--border)
+    }
+
+    .form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px
+    }
+</style>
+{% endblock %}
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+    function filterMonth(v) { window.location.href = '?month=' + v; }
+    function switchTab(tab) {
+        var p = document.querySelectorAll('.tab-content');
+        var b = document.querySelectorAll('.tab-btn');
+        for (var i = 0; i < p.length; i++)p[i].style.display = 'none';
+        for (var i = 0; i < b.length; i++)b[i].classList.remove('active');
+        var c = tab.charAt(0).toUpperCase() + tab.slice(1);
+        document.getElementById('panel' + c).style.display = 'block';
+        document.getElementById('tab' + c).classList.add('active');
+    }
+
+    // Format number with commas
+    function fmtNum(n) { return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+    // Format cost input live
+    var ci = document.getElementById('costInput');
+    if (ci) {
+        ci.addEventListener('input', function () {
+            var v = this.value.replace(/[^\d]/g, '');
+            this.value = v ? fmtNum(parseInt(v)) : '0';
+        });
+    }
+
+    // Format cost cells in table
+    document.querySelectorAll('.fmt-cost').forEach(function (el) {
+        var v = parseInt(el.getAttribute('data-val'));
+        if (!isNaN(v)) el.textContent = fmtNum(v) + 'đ';
+    });
+
+    // Combined bar + line chart: production bars + capacity lines
+    var ctx = document.getElementById('machineChart').getContext('2d');
+    var series = {{ chart_series| safe }};
+    var capacities = {{ machine_capacities| safe }};
+    var labels = {{ chart_labels| safe }};
+
+    var barColors = [
+        { bg: 'rgba(59,130,246,0.7)', border: 'rgba(59,130,246,1)' },
+        { bg: 'rgba(245,158,11,0.7)', border: 'rgba(245,158,11,1)' },
+        { bg: 'rgba(16,185,129,0.7)', border: 'rgba(16,185,129,1)' },
+    ];
+    var lineColors = ['rgba(59,130,246,0.9)', 'rgba(245,158,11,0.9)', 'rgba(16,185,129,0.9)'];
+
+    var datasets = [];
+    series.forEach(function (s, idx) {
+        datasets.push({
+            label: s.label + ' (thực tế)',
+            data: s.data,
+            backgroundColor: barColors[idx % barColors.length].bg,
+            borderColor: barColors[idx % barColors.length].border,
+            borderWidth: 1,
+            borderRadius: 4,
+            type: 'bar',
+            order: 2,
+        });
+    });
+    capacities.forEach(function (cap, idx) {
+        var capData = labels.map(function () { return cap.daily_cap; });
+        datasets.push({
+            label: cap.name + ' (max ' + cap.daily_cap + 'kg/ngày)',
+            data: capData,
+            borderColor: lineColors[idx % lineColors.length],
+            backgroundColor: 'transparent',
+            borderWidth: 2,
+            borderDash: [8, 4],
+            pointRadius: 0,
+            pointHoverRadius: 4,
+            type: 'line',
+            order: 1,
+            fill: false,
+        });
+    });
+
+    new Chart(ctx, {
+        type: 'bar',
+        data: { labels: labels, datasets: datasets },
+        options: {
+            responsive: true,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: { labels: { color: '#bdc1c6', font: { size: 12 }, usePointStyle: true } },
+                tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + c.parsed.y + ' kg'; } } }
+            },
+            scales: {
+                x: { ticks: { color: '#8b9098', font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.08)' } },
+                y: { title: { display: true, text: 'kg', color: '#bdc1c6' }, ticks: { color: '#8b9098' }, grid: { color: 'rgba(148,163,184,0.08)' }, beginAtZero: true }
+            }
+        }
+    });
+</script>
+{% endblock %}

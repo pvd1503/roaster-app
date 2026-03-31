@@ -1,0 +1,457 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Tồn Kho{% endblock %}
+{% block page_title %}📦 Tồn Kho{% endblock %}
+
+{% block page_actions %}
+<form method="get" style="display:flex;gap:8px;align-items:center">
+    <input type="date" name="date" class="form-input" value="{{ target_date|date:'Y-m-d' }}"
+        style="width:160px;padding:6px 10px">
+    <button class="btn btn-secondary btn-sm" type="submit">Xem</button>
+</form>
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/search_filter.css' %}">
+{% endblock %}
+{% block content %}
+{% if not has_data %}
+<div class="empty-state">
+    <div class="empty-state-icon">📦</div>
+    <p class="empty-state-text">
+        Chưa có dữ liệu tồn kho
+    </p>
+</div>
+{% else %}
+
+<!-- KPI Cards -->
+<div class="stat-grid">
+    <div class="stat-card">
+        <div class="stat-icon">🌿</div>
+        <div class="stat-label">Nhân Xanh</div>
+        <div class="stat-value">
+            {{ current_green }}
+            <span class="stat-unit">kg</span>
+        </div>
+        <div class="stat-sub">
+            Mở: {{ opening_green }}kg
+            — Dùng: {{ green_used }}kg
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon">☕</div>
+        <div class="stat-label">Roasted</div>
+        <div class="stat-value">
+            {{ current_roasted }}
+            <span class="stat-unit">kg</span>
+        </div>
+        <div class="stat-sub">
+            Mở: {{ opening_roasted }}kg
+            — +Rang: {{ roasted_produced }}kg
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon">🔥</div>
+        <div class="stat-label">Sản Lượng Rang</div>
+        <div class="stat-value">
+            {{ roasted_produced }}
+            <span class="stat-unit">kg</span>
+        </div>
+        <div class="stat-sub">
+            {{ batch_count }} mẻ rang
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon">📊</div>
+        <div class="stat-label">Tổng Tồn Kho</div>
+        <div class="stat-value">
+            {{ total_stock }}
+            <span class="stat-unit">kg</span>
+        </div>
+        <div class="stat-sub">
+            Green + Roasted
+        </div>
+    </div>
+</div>
+
+<!-- Chart -->
+<div class="card" style="margin-bottom:20px">
+    <div class="card-header">
+        <span class="card-title">
+            📈 Biến Động Tồn Kho (14 ngày)
+        </span>
+    </div>
+    <div class="chart-container" style="height:280px">
+        <canvas id="inventoryChart"></canvas>
+    </div>
+</div>
+
+<!-- Arabica / Robusta Breakdown -->
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0">
+    <div class="card" style="padding:14px;border-left:3px solid #34d399">
+        <div style="font-size:11px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.5px">🌿 Nhân
+            Arabica</div>
+        <div style="font-size:22px;font-weight:700;color:#34d399;margin-top:4px">{{ green_arabica }} <span
+                style="font-size:12px;font-weight:400;color:var(--text-secondary)">kg</span></div>
+    </div>
+    <div class="card" style="padding:14px;border-left:3px solid #fbbf24">
+        <div style="font-size:11px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.5px">🌿 Nhân
+            Robusta</div>
+        <div style="font-size:22px;font-weight:700;color:#fbbf24;margin-top:4px">{{ green_robusta }} <span
+                style="font-size:12px;font-weight:400;color:var(--text-secondary)">kg</span></div>
+    </div>
+    <div class="card" style="padding:14px;border-left:3px solid #34d399">
+        <div style="font-size:11px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.5px">☕ Rang
+            Arabica</div>
+        <div style="font-size:22px;font-weight:700;color:#34d399;margin-top:4px">{{ roasted_arabica }} <span
+                style="font-size:12px;font-weight:400;color:var(--text-secondary)">kg</span></div>
+    </div>
+    <div class="card" style="padding:14px;border-left:3px solid #fbbf24">
+        <div style="font-size:11px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.5px">☕ Rang
+            Robusta</div>
+        <div style="font-size:22px;font-weight:700;color:#fbbf24;margin-top:4px">{{ roasted_robusta }} <span
+                style="font-size:12px;font-weight:400;color:var(--text-secondary)">kg</span></div>
+    </div>
+</div>
+<!-- Tab Navigation -->
+<div style="display:flex;gap:4px;margin-bottom:0">
+    <button class="tab-btn active" onclick="switchTab('green')" id="tabGreen">
+        🌿 Nhân Xanh ({{ green_count }})
+    </button>
+    <button class="tab-btn" onclick="switchTab('roasted')" id="tabRoasted">
+        ☕ Roasted ({{ roasted_count }})
+    </button>
+    <button class="tab-btn" onclick="switchTab('yield')" id="tabYield">
+        👨‍🍳 Yield
+    </button>
+</div>
+
+<!-- GREEN TAB -->
+<div class="card tab-content" id="panelGreen" style="border-top-left-radius:0">
+    {% include 'roasting/_search_filter_bar.html' with search_placeholder='🔍 Tìm tên nhân xanh...' table_id='greenTable' hide_dates=True %}
+    <div class="data-table-container">
+        <table class="data-table" id="greenTable">
+            <thead>
+                <tr>
+                    <th>Tên Nhân Xanh</th>
+                    <th>Mở (kg)</th>
+                    <th>Đã Dùng (kg)</th>
+                    <th>Còn Lại (kg)</th>
+                    <th>Trạng Thái</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in green_items %}
+                <tr data-searchable="{{ item.product_name }}">
+                    <td><strong>{{ item.product_name }}</strong>{% with ctag=item.product_name|coffee_tag %}{% if ctag == 'arabica' %} <span
+                            style="font-size:10px;padding:2px 8px;border-radius:8px;background:rgba(52,211,153,.15);color:#34d399;font-weight:600">Arabica</span>{% elif ctag == 'robusta' %} <span
+                            style="font-size:10px;padding:2px 8px;border-radius:8px;background:rgba(251,191,36,.15);color:#fbbf24;font-weight:600">Robusta</span>{% endif %}{% endwith %}</td>
+                    <td>{{ item.f_open }}</td>
+                    <td>{{ item.f_used }}</td>
+                    <td><strong>{{ item.f_avail }}</strong></td>
+                    <td>
+                        {% if item.available_kg <= 0 %}<span class="badge badge-danger">Hết</span>
+                            {% elif item.source == 'catalog' %}<span class="badge badge-success">Tồn kho</span>
+                            {% elif item.used_kg > 0 %}<span class="badge badge-warning">Đang dùng</span>
+                            {% else %}<span class="badge badge-success">Đầy đủ</span>
+                            {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" style="text-align:center;color:var(--text-secondary)">
+                        Không có dữ liệu nhân xanh
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ROASTED TAB -->
+<div class="card tab-content" id="panelRoasted" style="display:none;border-top-left-radius:0">
+    {% include 'roasting/_search_filter_bar.html' with search_placeholder='🔍 Tìm tên roasted...' table_id='roastedTable' hide_dates=True %}
+    <div class="data-table-container">
+        <table class="data-table" id="roastedTable">
+            <thead>
+                <tr>
+                    <th>Mã Roasted</th>
+                    <th>Mở (kg)</th>
+                    <th>Rang (kg)</th>
+                    <th>Tổng (kg)</th>
+                    <th>Chi Tiết Batch (FIFO)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in roasted_items %}
+                <tr data-searchable="{{ item.product_name }}">
+                    <td><strong>{{ item.product_name }}</strong>{% with ctag=item.product_name|coffee_tag %}{% if ctag == 'arabica' %} <span
+                            style="font-size:10px;padding:2px 8px;border-radius:8px;background:rgba(52,211,153,.15);color:#34d399;font-weight:600">Arabica</span>{% elif ctag == 'robusta' %} <span
+                            style="font-size:10px;padding:2px 8px;border-radius:8px;background:rgba(251,191,36,.15);color:#fbbf24;font-weight:600">Robusta</span>{% endif %}{% endwith %}</td>
+                    <td>{{ item.f_open }}</td>
+                    <td>
+                        {% if item.roasted_kg > 0 %}
+                        <span style="color:var(--success)">+{{ item.f_roast }}</span>
+                        {% else %}0.00{% endif %}
+                    </td>
+                    <td><strong>{{ item.f_total }}</strong></td>
+                    <td>
+                        {% if item.batches %}
+                        {% for b in item.batches %}
+                        <span class="badge badge-info" style="margin:2px 0;font-size:11px">{{ b.date }} — {{ b.output_kg
+                            }}kg</span>
+                        {% endfor %}
+                        {% elif item.source == 'catalog' %}
+                        <span style="color:var(--text-secondary);font-size:12px">Từ Kiểm Kê</span>
+                        {% else %}
+                        <span style="color:var(--text-secondary);font-size:12px">Từ Excel import</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" style="text-align:center;color:var(--text-secondary)">
+                        Không có dữ liệu roasted
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- YIELD TAB (Monthly) -->
+<div class="card tab-content" id="panelYield" style="display:none;border-top-left-radius:0">
+    <h3 style="margin:0 0 16px;font-size:15px;color:var(--text-primary)">
+        Yield Tháng {{ filter_month_label }}
+    </h3>
+
+    {% if monthly_yields %}
+    <!-- Summary -->
+    <div style="display:flex;gap:16px;margin-bottom:20px;flex-wrap:wrap">
+        <div style="background:var(--bg-secondary);padding:12px 20px;border-radius:8px;flex:1;min-width:140px">
+            <div style="font-size:12px;color:var(--text-secondary);text-transform:uppercase;margin-bottom:4px">Tổng mẻ
+                rang</div>
+            <div style="font-size:24px;font-weight:700">{{ monthly_batch_count }}</div>
+        </div>
+        <div style="background:var(--bg-secondary);padding:12px 20px;border-radius:8px;flex:1;min-width:140px">
+            <div style="font-size:12px;color:var(--text-secondary);text-transform:uppercase;margin-bottom:4px">Input
+            </div>
+            <div style="font-size:24px;font-weight:700">{{ monthly_total_input }} <span
+                    style="font-size:14px;color:var(--text-secondary)">kg</span></div>
+        </div>
+        <div style="background:var(--bg-secondary);padding:12px 20px;border-radius:8px;flex:1;min-width:140px">
+            <div style="font-size:12px;color:var(--text-secondary);text-transform:uppercase;margin-bottom:4px">Output
+            </div>
+            <div style="font-size:24px;font-weight:700">{{ monthly_total_output }} <span
+                    style="font-size:14px;color:var(--text-secondary)">kg</span></div>
+        </div>
+    </div>
+
+    <!-- Yield per Roaster -->
+    <h4
+        style="margin:0 0 10px;font-size:13px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.3px">
+        Yield theo nhân viên</h4>
+    <div class="data-table-container" style="margin-bottom:24px">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Nhân Viên</th>
+                    <th>Mẻ Rang</th>
+                    <th>Input (kg)</th>
+                    <th>Output (kg)</th>
+                    <th>Yield TB</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in monthly_yields %}
+                <tr>
+                    <td><strong>{{ r.roaster_name }}</strong></td>
+                    <td>{{ r.batch_count }}</td>
+                    <td>{{ r.total_input_kg }}</td>
+                    <td>{{ r.total_output_kg }}</td>
+                    <td>
+                        <span
+                            class="badge {% if r.avg_yield_percent >= 80 %}badge-success{% elif r.avg_yield_percent >= 70 %}badge-warning{% else %}badge-danger{% endif %}">
+                            {{ r.avg_yield_percent }}%
+                        </span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Batch Detail List -->
+    {% if monthly_batches %}
+    <h4
+        style="margin:0 0 10px;font-size:13px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.3px">
+        Chi tiết mẻ rang</h4>
+    <div class="data-table-container">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Ngày</th>
+                    <th>Nhân Xanh</th>
+                    <th>Input (kg)</th>
+                    <th>Output (kg)</th>
+                    <th>Yield</th>
+                    <th>Nhân Viên</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in monthly_batches %}
+                <tr>
+                    <td>{{ b.roast_date|date:"d/m" }}</td>
+                    <td>{{ b.green_coffee_name|truncatechars:30 }}</td>
+                    <td>{{ b.input_kg }}</td>
+                    <td>{{ b.output_kg }}</td>
+                    <td>
+                        <span
+                            class="badge {% if b.yield_pct >= 80 %}badge-success{% elif b.yield_pct >= 70 %}badge-warning{% else %}badge-danger{% endif %}">
+                            {{ b.yield_pct }}%
+                        </span>
+                    </td>
+                    <td>{{ b.roaster_name }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="empty-state" style="padding:30px">
+        <p>Chưa có mẻ rang trong tháng {{ filter_month_label }}</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Quick Actions -->
+<div style="display:flex;gap:12px;margin-top:20px">
+    <a href="{% url 'daily_roast_create' %}" class="btn btn-primary">
+        Tạo Mẻ Rang
+    </a>
+    <a href="{% url 'batch_list' %}" class="btn btn-secondary">
+        Danh Sách Mẻ Rang
+    </a>
+</div>
+{% endif %}
+
+<style>
+    .tab-btn {
+        padding: 10px 20px;
+        background: var(--bg-secondary);
+        border: 1px solid var(--border);
+        border-bottom: none;
+        border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+        color: var(--text-secondary);
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        transition: all 0.2s;
+    }
+
+    .tab-btn:hover {
+        background: var(--bg-tertiary);
+    }
+
+    .tab-btn.active {
+        background: var(--bg-primary);
+        color: var(--text-primary);
+        border-color: var(--border);
+    }
+
+    .stat-sub {
+        margin-top: 6px;
+        font-size: 12px;
+        color: var(--text-secondary);
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/search_filter.js' %}"></script>
+<script>
+    function switchTab(tab) {
+        var panels = document.querySelectorAll('.tab-content');
+        var btns = document.querySelectorAll('.tab-btn');
+        for (var i = 0; i < panels.length; i++) {
+            panels[i].style.display = 'none';
+        }
+        for (var i = 0; i < btns.length; i++) {
+            btns[i].classList.remove('active');
+        }
+        var id = 'panel' + tab.charAt(0).toUpperCase() + tab.slice(1);
+        document.getElementById(id).style.display = 'block';
+        var tid = 'tab' + tab.charAt(0).toUpperCase() + tab.slice(1);
+        document.getElementById(tid).classList.add('active');
+    }
+
+    var chartData = {{ chart_json| safe }};
+    if (chartData && chartData.labels) {
+        new Chart(
+            document.getElementById('inventoryChart'),
+            {
+                type: 'line',
+                data: {
+                    labels: chartData.labels,
+                    datasets: [{
+                        label: 'Nhân Xanh (kg)',
+                        data: chartData.green_series,
+                        borderColor: '#34d399',
+                        backgroundColor: 'rgba(52,211,153,0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 4,
+                        pointBackgroundColor: '#34d399'
+                    }, {
+                        label: 'Roasted (kg)',
+                        data: chartData.roasted_series,
+                        borderColor: '#c8956c',
+                        backgroundColor: 'rgba(200,149,108,0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 4,
+                        pointBackgroundColor: '#c8956c'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    scales: {
+                        y: {
+                            grid: {
+                                color: 'rgba(0,0,0,0.06)'
+                            },
+                            ticks: {
+                                color: '#4a5568'
+                            },
+                            title: {
+                                display: true,
+                                text: 'kg',
+                                color: '#4a5568'
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#4a5568' }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            labels: { color: '#4a5568' }
+                        }
+                    }
+                }
+            }
+        );
+    }
+</script>
+{% endblock %}

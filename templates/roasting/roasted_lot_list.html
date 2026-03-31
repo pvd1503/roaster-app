@@ -1,0 +1,271 @@
+{% extends 'base.html' %}
+{% block title %}Lô Rang{% endblock %}
+{% block page_title %}Quản Lý Lô Rang & Đóng Gói{% endblock %}
+
+{% block page_actions %}
+<button class="btn btn-primary btn-sm" onclick="document.getElementById('createModal').style.display='flex'">+ Tạo Lô Rang</button>
+{% endblock %}
+
+{% block content %}
+<!-- Summary Stats -->
+<div class="stat-grid" style="margin-bottom:20px">
+    <div class="stat-card">
+        <div class="stat-icon">&#9749;</div>
+        <div class="stat-label">Tổng lô rang</div>
+        <div class="stat-value">{{ total_lots }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon">&#128230;</div>
+        <div class="stat-label">Ch&#432;a &#273;&#243;ng g&#243;i</div>
+        <div class="stat-value">{{ total_unpackaged }} <span class="stat-unit">kg</span></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon">&#128230;</div>
+        <div class="stat-label">&#272;&#227; &#273;&#243;ng g&#243;i</div>
+        <div class="stat-value">{{ total_packaged }} <span class="stat-unit">kg</span></div>
+    </div>
+</div>
+
+<!-- Unpackaged Lots -->
+{% if unpackaged_items %}
+<div class="card" style="margin-bottom:20px">
+    <div class="card-header"><strong>L&#244; rang ch&#432;a &#273;&#243;ng g&#243;i</strong></div>
+    <div class="card-body">
+        <table class="data-table">
+            <thead><tr>
+                <th>M&#227;</th><th>S&#7843;n ph&#7849;m</th><th>Lo&#7841;i</th><th>C&#242;n l&#7841;i (kg)</th><th>Thao t&#225;c</th>
+            </tr></thead>
+            <tbody>
+            {% for item in unpackaged_items %}
+            <tr>
+                <td>{{ item.code }}</td>
+                <td>{{ item.name }}</td>
+                <td>{{ item.blend_type }}</td>
+                <td><strong>{{ item.kg }}</strong></td>
+                <td>
+                    <button class="btn btn-sm btn-outline" onclick="openPackModal({{ item.id }}, '{{ item.name }}', {{ item.kg }})">&#128230; &#272;&#243;ng g&#243;i</button>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- Packaged Stock -->
+{% if packaged_items %}
+<div class="card" style="margin-bottom:20px">
+    <div class="card-header"><strong>Kho &#273;&#243;ng g&#243;i (c&#242;n h&#224;ng)</strong></div>
+    <div class="card-body">
+        <table class="data-table">
+            <thead><tr>
+                <th>S&#7843;n ph&#7849;m</th><th>Lo&#7841;i t&#250;i</th><th>S&#7889; l&#432;&#7907;ng</th><th>Kg</th><th>L&#244; rang</th>
+            </tr></thead>
+            <tbody>
+            {% for item in packaged_items %}
+            <tr>
+                <td>{{ item.product_name }}</td>
+                <td>{{ item.bag_label }}</td>
+                <td><strong>{{ item.qty }}</strong></td>
+                <td>{{ item.kg }}</td>
+                <td>{{ item.lot_code }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- Full Lot Detail -->
+<div class="card">
+    <div class="card-header"><strong>Chi ti&#7871;t l&#244; rang</strong></div>
+    <div class="card-body">
+    {% for data in lot_data %}
+        <div class="card" style="margin-bottom:12px; border:1px solid #ddd; padding:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <div>
+                    <strong>{{ data.lot.code }}</strong> &mdash; {{ data.lot.product.name }}
+                    <span class="badge">{{ data.lot.blend_type }}</span>
+                </div>
+                <div style="text-align:right; font-size:0.9em; color:#666;">
+                    {{ data.lot.total_kg }} kg t&#7893;ng | {{ data.lot.remaining_kg }} kg c&#242;n | {{ data.packaged_kg }} kg &#273;&#227; g&#243;i
+                    <br>T&#7841;o b&#7903;i {{ data.created_by }} &mdash; {{ data.lot.created_at|date:"d/m/Y H:i" }}
+                </div>
+            </div>
+
+            {% if data.trace %}
+            <details style="margin-bottom:8px;">
+                <summary style="cursor:pointer; font-weight:600; font-size:0.9em;">Ngu&#7891;n m&#7867; rang ({{ data.trace|length }})</summary>
+                <table class="data-table" style="font-size:0.85em; margin-top:4px;">
+                    <thead><tr>
+                        <th>Batch</th><th>Ng&#224;y</th><th>Ngu&#7891;n</th><th>Th&#7907; rang</th><th>M&#225;y</th><th>T&#7927; l&#7879;</th><th>Kg</th><th>Yield</th>
+                    </tr></thead>
+                    <tbody>
+                    {% for t in data.trace %}
+                    <tr>
+                        <td>{{ t.batch_code }}</td>
+                        <td>{{ t.roast_date }}</td>
+                        <td>{{ t.green_source }}</td>
+                        <td>{{ t.roaster }}</td>
+                        <td>{{ t.machine }}</td>
+                        <td>{{ t.pct }}%</td>
+                        <td>{{ t.kg }}</td>
+                        <td>{{ t.yield }}%</td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </details>
+            {% endif %}
+
+            {% if data.pack_history %}
+            <details>
+                <summary style="cursor:pointer; font-weight:600; font-size:0.9em;">L&#7883;ch s&#7917; &#273;&#243;ng g&#243;i ({{ data.pack_history|length }})</summary>
+                <table class="data-table" style="font-size:0.85em; margin-top:4px;">
+                    <thead><tr>
+                        <th>Ng&#224;y</th><th>Lo&#7841;i t&#250;i</th><th>SL</th><th>Kg</th><th>Ng&#432;&#7901;i</th>
+                    </tr></thead>
+                    <tbody>
+                    {% for p in data.pack_history %}
+                    <tr>
+                        <td>{{ p.date }}</td>
+                        <td>{{ p.bag }}</td>
+                        <td>{{ p.qty }}</td>
+                        <td>{{ p.kg }}</td>
+                        <td>{{ p.by }}</td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </details>
+            {% endif %}
+        </div>
+    {% empty %}
+        <p style="color:#999;">Ch&#432;a c&#243; l&#244; rang n&#224;o.</p>
+    {% endfor %}
+    </div>
+</div>
+
+<!-- Create Roasted Lot Modal -->
+<div id="createModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:1000; align-items:center; justify-content:center;">
+    <div style="background:#fff; border-radius:8px; padding:24px; max-width:600px; width:95%; max-height:80vh; overflow-y:auto;">
+        <h3 style="margin-top:0;">T&#7841;o L&#244; Rang M&#7899;i</h3>
+        <form method="post" action="{% url 'roasted_lot_create' %}">
+            {% csrf_token %}
+            <div style="margin-bottom:12px;">
+                <label><strong>S&#7843;n ph&#7849;m (catalog) *</strong></label>
+                <select name="product_id" required style="width:100%; padding:6px;">
+                    <option value="">-- Ch&#7885;n s&#7843;n ph&#7849;m --</option>
+                    {% for p in products %}
+                    <option value="{{ p.id }}">{{ p.name }} ({{ p.code }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div style="margin-bottom:12px;">
+                <label><strong>Lo&#7841;i</strong></label>
+                <select name="blend_type" id="blendType" onchange="toggleBlend()" style="width:100%; padding:6px;">
+                    <option value="single">Single Origin</option>
+                    <option value="blend">Blend</option>
+                </select>
+            </div>
+            <!-- Single Origin -->
+            <div id="singleSection">
+                <div style="margin-bottom:12px;">
+                    <label><strong>M&#7867; rang</strong></label>
+                    <select name="single_batch" style="width:100%; padding:6px;">
+                        <option value="">-- Ch&#7885;n m&#7867; --</option>
+                        {% for b in roasted_batches %}
+                        <option value="{{ b.id }}" data-kg="{{ b.kg }}">{{ b.code }} &mdash; {{ b.label }} ({{ b.kg }}kg)</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div style="margin-bottom:12px;">
+                    <label><strong>Kg s&#7917; d&#7909;ng</strong> <small style="color:#888;">(&#273;&#7875; tr&#7889;ng = d&#249;ng h&#7871;t output)</small></label>
+                    <input type="number" name="total_kg" step="0.01" style="width:100%; padding:6px;" placeholder="T&#7921; &#273;i&#7873;n t&#7915; batch n&#7871;u b&#7887; tr&#7889;ng">
+                </div>
+            </div>
+
+            <!-- Blend -->
+            <div id="blendSection" style="display:none;">
+                <label><strong>Ch&#7885;n m&#7867; rang &amp; kg</strong></label>
+                <div id="blendRows">
+                    <div style="display:flex; gap:8px; margin-bottom:4px; align-items:center;">
+                        <select name="blend_batch[]" style="flex:3; padding:6px;">
+                            <option value="">-- M&#7867; --</option>
+                            {% for b in roasted_batches %}
+                            <option value="{{ b.id }}">{{ b.code }} &mdash; {{ b.label }} ({{ b.kg }}kg)</option>
+                            {% endfor %}
+                        </select>
+                        <input name="blend_kg[]" type="number" step="0.01" placeholder="Kg" style="flex:1; padding:6px;">
+                        <input name="blend_pct[]" type="number" step="0.1" placeholder="%" style="flex:1; padding:6px;">
+                    </div>
+                </div>
+                <button type="button" onclick="addBlendRow()" class="btn btn-sm btn-outline" style="margin-top:4px;">+ Th&#234;m m&#7867;</button>
+            </div>
+
+            <div style="margin-top:16px; display:flex; gap:8px; justify-content:flex-end;">
+                <button type="button" class="btn btn-outline" onclick="document.getElementById('createModal').style.display='none'">H&#7911;y</button>
+                <button type="submit" class="btn btn-primary">T&#7841;o</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Packaging Modal -->
+<div id="packModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:1000; align-items:center; justify-content:center;">
+    <div style="background:#fff; border-radius:8px; padding:24px; max-width:400px; width:95%;">
+        <h3 style="margin-top:0;">&#272;&#243;ng g&#243;i</h3>
+        <p id="packLotInfo" style="margin-bottom:12px;"></p>
+        <form method="post" action="{% url 'packaging_from_lot' %}">
+            {% csrf_token %}
+            <input type="hidden" name="roasted_lot" id="packLotId">
+            <div style="margin-bottom:12px;">
+                <label><strong>Lo&#7841;i t&#250;i</strong></label>
+                <select name="bag_type" style="width:100%; padding:6px;">
+                    <option value="5kg">5kg</option>
+                    <option value="1kg">1kg</option>
+                    <option value="200g">200g</option>
+                    <option value="125g">125g</option>
+                    <option value="dripbag">Drip Bag</option>
+                </select>
+            </div>
+            <div style="margin-bottom:12px;">
+                <label><strong>S&#7889; l&#432;&#7907;ng t&#250;i</strong></label>
+                <input type="number" name="bag_quantity" min="1" required style="width:100%; padding:6px;">
+            </div>
+            <div style="display:flex; gap:8px; justify-content:flex-end;">
+                <button type="button" class="btn btn-outline" onclick="document.getElementById('packModal').style.display='none'">H&#7911;y</button>
+                <button type="submit" class="btn btn-primary">&#272;&#243;ng g&#243;i</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function toggleBlend() {
+    var t = document.getElementById('blendType').value;
+    document.getElementById('singleSection').style.display = t === 'single' ? '' : 'none';
+    document.getElementById('blendSection').style.display = t === 'blend' ? '' : 'none';
+}
+function addBlendRow() {
+    var row = document.querySelector('#blendRows > div').cloneNode(true);
+    row.querySelectorAll('select,input').forEach(function(el) { el.value = ''; });
+    document.getElementById('blendRows').appendChild(row);
+}
+// Auto-fill kg for single origin
+document.querySelector('select[name="single_batch"]').addEventListener('change', function() {
+    var opt = this.options[this.selectedIndex];
+    var kgInput = document.querySelector('input[name="total_kg"]');
+    if (opt && opt.dataset.kg) {
+        kgInput.value = opt.dataset.kg;
+    }
+});
+function openPackModal(lotId, name, maxKg) {
+    document.getElementById('packLotId').value = lotId;
+    document.getElementById('packLotInfo').textContent = name + ' — ' + maxKg + 'kg';
+    document.getElementById('packModal').style.display = 'flex';
+}
+</script>
+{% endblock %}

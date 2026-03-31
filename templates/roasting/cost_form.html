@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block title %}Thêm Chi Phí{% endblock %}
+{% block page_title %}Thêm Chi Phí Sản Xuất{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <div class="card">
+        <form method="post" data-confirm="Xác nhận thêm chi phí sản xuất?">
+            {% csrf_token %}
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Ngày *</label>
+                    <input type="date" name="date" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Batch liên quan</label>
+                    <select name="related_batch" class="form-select">
+                        <option value="">-- Không chọn --</option>
+                        {% for b in batches %}
+                        <option value="{{ b.id }}">{{ b.batch_code }} ({{ b.roast_date }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Chi phí đóng gói (VNĐ)</label>
+                    <input type="number" name="packaging_cost" class="form-input" min="0" value="0">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Chi phí điện (VNĐ)</label>
+                    <input type="number" name="electricity_cost" class="form-input" min="0" value="0">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Chi phí dụng cụ (VNĐ)</label>
+                    <input type="number" name="tool_cost" class="form-input" min="0" value="0">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Chi phí khác (VNĐ)</label>
+                    <input type="number" name="other_cost" class="form-input" min="0" value="0">
+                </div>
+            </div>
+            <div style="display:flex;gap:10px;margin-top:8px">
+                <button type="submit" class="btn btn-primary">💾 Lưu</button>
+                <a href="{% url 'cost_list' %}" class="btn btn-secondary">Hủy</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

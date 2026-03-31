@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+{% load num_filters %}
+{% block title %}Inventory Dashboard{% endblock %}
+{% block page_title %}📦 Inventory Dashboard — {{ today|date:"d/m/Y" }}{% endblock %}
+
+{% block content %}
+{% if not summary.has_data %}
+<div class="empty-state">
+    <div class="empty-state-icon">📦</div>
+    <p class="empty-state-text">Chưa có dữ liệu tồn kho hôm nay</p>
+    {% if user.role != 'roaster' %}
+    <a href="{% url 'upload_inventory' %}" class="btn btn-primary">📤 Upload Excel</a>
+    {% endif %}
+</div>
+{% else %}
+
+<!-- 5 KPI Cards -->
+<div class="stat-grid">
+    <div class="stat-card">
+        <div class="stat-icon">🌿</div>
+        <div class="stat-label">Tổng Green Bean</div>
+        <div class="stat-value">{{ summary.current_green_stock_kg|fmtnum:1 }} <span class="stat-unit">kg</span>
+        </div>
+        <div class="stat-unit" style="margin-top:4px;font-size:12px;color:var(--text-secondary)">Mở: {{ summary.total_opening_green_kg|fmtnum:1 }}kg | Đã dùng: {{ summary.total_green_used_kg|fmtnum:1 }}kg</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon">☕</div>
+        <div class="stat-label">Tổng Roasted Stock</div>
+        <div class="stat-value">{{ summary.current_roasted_stock_kg|fmtnum:1 }} <span class="stat-unit">kg</span>
+        </div>
+        <div class="stat-unit" style="margin-top:4px;font-size:12px;color:var(--text-secondary)">Mở: {{ summary.total_opening_roasted_kg|fmtnum:1 }}kg | +Sản xuất: {{ summary.total_roasted_produced_kg|fmtnum:1 }}kg</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon">📋</div>
+        <div class="stat-label">Tồn kho đầu ngày</div>
+        <div class="stat-value">{{ summary.total_opening_green_kg|fmtnum:1 }} <span class="stat-unit">kg
+                Green</span></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon">🔥</div>
+        <div class="stat-label">Sản lượng rang hôm nay</div>
+        <div class="stat-value">{{ summary.total_roasted_produced_kg|fmtnum:1 }} <span class="stat-unit">kg</span>
+        </div>
+        <div class="stat-unit" style="margin-top:4px;font-size:12px;color:var(--text-secondary)">
+            {{ summary.batch_count }} mẻ rang
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="charts-grid">
+    <!-- Green Stock Usage -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">🌿 Sử dụng nhân xanh hôm nay</span>
+        </div>
+        {% for item in summary.green_items %}
+        <div class="progress-bar-container">
+            <div class="progress-label">
+                <span style="font-size:12px">{{ item.product_name|truncatechars:40 }}</span>
+                <span>{{ item.used_kg|fmtnum:1 }}/{{ item.opening_kg|fmtnum:1 }} kg</span>
+            </div>
+            <div class="progress-bar">
+                {% with pct=item.used_kg|fmtnum:0 %}
+                <div class="progress-fill" style="width:{% widthratio item.used_kg item.opening_kg 100 %}%"></div>
+                {% endwith %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Yield per Roaster -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">👨‍🍳 Yield theo Nhân Viên</span>
+        </div>
+        {% if summary.roaster_yields %}
+        <div class="chart-container">
+            <canvas id="yieldChart"></canvas>
+        </div>
+        {% else %}
+        <div class="empty-state" style="padding:30px">
+            <p>Chưa có mẻ rang hôm nay</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="card" style="margin-top:20px">
+    <div class="card-header">
+        <span class="card-title">⚡ Thao tác nhanh</span>
+    </div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <a href="{% url 'daily_roast_create' %}" class="btn btn-primary">🔥 Tạo Mẻ Rang</a>
+        <a href="{% url 'daily_inventory' %}" class="btn btn-secondary">📦 Xem Tồn Kho Chi Tiết</a>
+        <a href="{% url 'daily_roast_list' %}" class="btn btn-secondary">📋 Danh Sách Mẻ Rang</a>
+        {% if user.role != 'roaster' %}
+        <a href="{% url 'upload_inventory' %}" class="btn btn-secondary">📤 Upload Excel</a>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if summary.roaster_yields %}
+<script>
+    const yields = {{ summary.roaster_yields| safe }};
+    if (yields && yields.length) {
+        new Chart(document.getElementById('yieldChart'), {
+            type: 'bar',
+            data: {
+                labels: yields.map(r => r.roaster_name),
+                datasets: [
+                    {
+                        label: 'Sản lượng (kg)',
+                        data: yields.map(r => r.total_output_kg),
+                        backgroundColor: 'rgba(200,149,108,0.7)',
+                        borderRadius: 6,
+                        yAxisID: 'y',
+                    },
+                    {
+                        label: 'Yield (%)',
+                        data: yields.map(r => r.avg_yield_percent),
+                        backgroundColor: 'rgba(52,211,153,0.6)',
+                        borderRadius: 6,
+                        yAxisID: 'y1',
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        position: 'left',
+                        grid: { color: 'rgba(0,0,0,0.06)' },
+                        ticks: { color: '#4a5568', font: { family: 'Inter' } },
+                        title: { display: true, text: 'kg', color: '#4a5568' }
+                    },
+                    y1: {
+                        position: 'right',
+                        grid: { drawOnChartArea: false },
+                        ticks: { color: '#4a5568', font: { family: 'Inter' } },
+                        title: { display: true, text: '%', color: '#4a5568' },
+                        min: 0, max: 100,
+                    },
+                    x: {
+                        ticks: { color: '#4a5568', font: { family: 'Inter', size: 11 } }
+                    }
+                },
+                plugins: {
+                    legend: { labels: { color: '#4a5568', font: { family: 'Inter' } } }
+                }
+            }
+        });
+    }
+</script>
+{% endif %}
+{% endblock %}

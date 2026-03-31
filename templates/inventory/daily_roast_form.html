@@ -1,0 +1,135 @@
+{% extends 'base.html' %}
+{% load num_filters %}
+{% block title %}Tạo Mẻ Rang{% endblock %}
+{% block page_title %}🔥 Tạo Mẻ Rang — {{ today|date:"d/m/Y" }}{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    {% if not green_stock %}
+    <div class="empty-state">
+        <div class="empty-state-icon">🌿</div>
+        <p class="empty-state-text">Chưa có dữ liệu tồn kho nhân xanh cho hôm nay.</p>
+        {% if user.role != 'roaster' %}
+        <a href="{% url 'upload_inventory' %}" class="btn btn-primary">📤 Upload Excel trước</a>
+        {% else %}
+        <p style="color:var(--text-secondary)">Vui lòng nhờ Admin/Manager upload dữ liệu tồn kho.</p>
+        {% endif %}
+    </div>
+    {% else %}
+
+    <!-- Available Stock Preview -->
+    <div class="card" style="margin-bottom:16px">
+        <div class="card-header">
+            <span class="card-title">🌿 Nhân xanh còn lại hôm nay</span>
+        </div>
+        <div class="data-table-container">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Tên</th>
+                        <th>Còn lại (kg)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in green_stock %}
+                    <tr style="{% if item.available_kg <= 0 %}opacity:0.4{% endif %}">
+                        <td>{{ item.product_name }}</td>
+                        <td>
+                            {% if item.available_kg <= 0 %} <span class="badge badge-danger">Hết</span>
+                                {% else %}
+                                <span class="badge badge-success">{{ item.available_kg|fmtnum:2 }} kg</span>
+                                {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Roast Form -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">Nhập thông tin mẻ rang</span>
+        </div>
+        <form method="post" data-confirm="Xác nhận tạo mẻ rang? Hệ thống sẽ tự động trừ tồn kho nhân xanh.">
+            {% csrf_token %}
+            <div class="form-group">
+                <label class="form-label">Chọn nhân xanh để rang *</label>
+                <select name="inventory_item" class="form-select" required id="greenSelect">
+                    <option value="">-- Chọn nhân xanh --</option>
+                    {% for item in green_stock %}
+                    {% if item.available_kg > 0 %}
+                    <option value="{{ item.id }}" data-max="{{ item.available_kg }}">
+                        {{ item.product_name }} (còn {{ item.available_kg|fmtnum:2 }} kg)
+                    </option>
+                    {% endif %}
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Khối lượng đầu vào (kg) *</label>
+                    <input type="number" name="input_weight_kg" class="form-input" required step="0.01" min="0.01"
+                        id="inputWeight" placeholder="0.00">
+                    <span class="form-help" id="maxHint">Chọn nhân xanh trước</span>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Khối lượng đầu ra (kg) *</label>
+                    <input type="number" name="output_weight_kg" class="form-input" required step="0.01" min="0.01"
+                        id="outputWeight" placeholder="0.00">
+                </div>
+            </div>
+
+            <!-- Live yield calculation -->
+            <div id="yieldPreview"
+                style="display:none;margin-bottom:16px;padding:16px;background:var(--bg-secondary);border-radius:var(--radius-sm);text-align:center">
+                <span class="detail-label">Yield dự kiến</span>
+                <div class="stat-value" id="yieldValue" style="font-size:36px;margin-top:4px">0%</div>
+            </div>
+
+            <div style="display:flex;gap:10px;margin-top:8px">
+                <button type="submit" class="btn btn-primary">🔥 Tạo Mẻ Rang</button>
+                <a href="{% url 'daily_roast_list' %}" class="btn btn-secondary">Hủy</a>
+            </div>
+        </form>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+    // Update max hint when green coffee selected
+    document.getElementById('greenSelect')?.addEventListener('change', function () {
+        const selected = this.options[this.selectedIndex];
+        const max = selected.dataset.max;
+        const hint = document.getElementById('maxHint');
+        const input = document.getElementById('inputWeight');
+        if (max) {
+            hint.textContent = `Tối đa: ${max} kg`;
+            input.max = max;
+        } else {
+            hint.textContent = 'Chọn nhân xanh trước';
+            input.removeAttribute('max');
+        }
+    });
+
+    // Live yield calculation
+    function updateYield() {
+        const input = parseFloat(document.getElementById('inputWeight')?.value || 0);
+        const output = parseFloat(document.getElementById('outputWeight')?.value || 0);
+        const preview = document.getElementById('yieldPreview');
+        const yieldEl = document.getElementById('yieldValue');
+
+        if (input > 0 && output > 0) {
+            const yieldPct = ((output / input) * 100).toFixed(1);
+            yieldEl.textContent = yieldPct + '%';
+            yieldEl.style.color = yieldPct >= 80 ? 'var(--success)' : yieldPct >= 70 ? 'var(--warning)' : 'var(--danger)';
+            preview.style.display = 'block';
+        } else {
+            preview.style.display = 'none';
+        }
+    }
+    document.getElementById('inputWeight')?.addEventListener('input', updateYield);
+    document.getElementById('outputWeight')?.addEventListener('input', updateYield);
+</script>
+{% endblock %}

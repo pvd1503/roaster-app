@@ -1,0 +1,232 @@
+{% extends 'base.html' %}
+{% block title %}KH S&#7843;n xu&#7845;t{% endblock %}
+{% block page_title %}K&#7871; ho&#7841;ch s&#7843;n xu&#7845;t &mdash; {{ order.po_code }}{% endblock %}
+
+{% block page_actions %}
+<a href="{% url 'store_order_detail' order.pk %}" class="btn btn-outline btn-sm">&larr; Quay l&#7841;i</a>
+{% endblock %}
+
+{% block content %}
+<!-- Order Info -->
+<div class="card" style="margin-bottom:16px; padding:14px;">
+    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        <div>
+            <strong>&#272;&#417;n:</strong> {{ order.po_code }} &mdash; {{ order.store_name }}
+            {% if plan.orders|length > 1 %}
+            <br><small style="color:#8b5cf6;">G&#7897;p {{ plan.orders|length }} &#273;&#417;n:
+            {% for o in plan.orders %}{{ o.po_code }}{% if not forloop.last %}, {% endif %}{% endfor %}</small>
+            {% endif %}
+        </div>
+        <div style="text-align:right;">
+            <strong>Ng&#224;y:</strong> {{ order.order_date|date:"d/m/Y" }}
+        </div>
+    </div>
+</div>
+
+<!-- Multi-PO Combine -->
+{% if combinable_orders %}
+<details style="margin-bottom:16px;">
+    <summary style="cursor:pointer; font-weight:600; font-size:0.9em;">G&#7897;p v&#7899;i &#273;&#417;n kh&#225;c</summary>
+    <div style="background:#f9fafb; padding:12px; border-radius:6px; margin-top:4px;">
+        <form method="get" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+            <select name="combine" style="padding:6px; min-width:200px;">
+                {% for co in combinable_orders %}
+                <option value="{{ combined_ids }},{{ co.pk }}">+ {{ co.po_code }} &mdash; {{ co.store_name }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-sm btn-primary">G&#7897;p</button>
+        </form>
+    </div>
+</details>
+{% endif %}
+
+<!-- Summary -->
+<div class="stat-grid" style="margin-bottom:16px">
+    <div class="stat-card">
+        <div class="stat-label">C&#224; ph&#234; c&#7847;n</div>
+        <div class="stat-value">{{ plan.totals.coffee_kg_needed }} <span class="stat-unit">kg</span></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">C&#224; ph&#234; t&#7891;n kho</div>
+        <div class="stat-value">{{ plan.totals.coffee_kg_available }} <span class="stat-unit">kg</span></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">&#272;&#227; map</div>
+        <div class="stat-value">{{ plan.items|length }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Thi&#7871;u</div>
+        <div class="stat-value" style="color:{% if plan.totals.has_shortages %}#e74c3c{% else %}#27ae60{% endif %};">
+            {{ plan.shortages|length }}
+        </div>
+    </div>
+</div>
+
+<!-- SHORTAGES ALERT -->
+{% if plan.shortages %}
+<div class="card" style="margin-bottom:16px; border:2px solid #e74c3c;">
+    <div class="card-header" style="background:#fef2f2;">
+        <strong style="color:#e74c3c;">&#9888; Thi&#7871;u nguy&#234;n li&#7879;u ({{ plan.shortages|length }} m&#7909;c)</strong>
+    </div>
+    <div class="card-body">
+        <table class="data-table" style="font-size:0.9em;">
+            <thead><tr>
+                <th>PO</th><th>S&#7843;n ph&#7849;m</th><th>Nguy&#234;n li&#7879;u</th><th>Lo&#7841;i</th><th>C&#7847;n</th><th>C&#243;</th><th style="color:#e74c3c;">Thi&#7871;u</th>
+            </tr></thead>
+            <tbody>
+            {% for s in plan.shortages %}
+            <tr>
+                <td>{{ s.po_code }}</td>
+                <td>{{ s.product }}</td>
+                <td><strong>{{ s.material }}</strong></td>
+                <td><span class="badge">{{ s.type }}</span></td>
+                <td>{{ s.needed }} {{ s.unit }}</td>
+                <td>{{ s.available }} {{ s.unit }}</td>
+                <td style="color:#e74c3c; font-weight:700;">-{{ s.shortage }} {{ s.unit }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- Material Requirements -->
+{% if plan.items %}
+<div class="card" style="margin-bottom:16px;">
+    <div class="card-header"><strong>Nguy&#234;n li&#7879;u c&#7847;n thi&#7871;t</strong></div>
+    <div class="card-body">
+        <table class="data-table" style="font-size:0.9em;">
+            <thead><tr>
+                <th>M&#227; PO</th><th>S&#7843;n ph&#7849;m</th><th>SL</th>
+                <th>Nguy&#234;n li&#7879;u</th><th>C&#7847;n</th><th>T&#7891;n</th><th></th>
+            </tr></thead>
+            <tbody>
+            {% for item in plan.items %}
+                {% for mat in item.materials %}
+                <tr>
+                    {% if forloop.first %}
+                    <td rowspan="{{ item.materials|length }}">{{ item.po_item.item_code }}</td>
+                    <td rowspan="{{ item.materials|length }}">{{ item.product.name }}<br><small>{{ item.variant.get_bag_type_display }}</small></td>
+                    <td rowspan="{{ item.materials|length }}">{{ item.quantity_ordered }}</td>
+                    {% endif %}
+                    <td><span class="badge" style="font-size:0.7em;">{{ mat.type }}</span> {{ mat.name }}</td>
+                    <td><strong>{{ mat.qty_needed }}</strong> {{ mat.unit }}</td>
+                    <td>{{ mat.qty_available }}</td>
+                    <td>{% if mat.sufficient %}<span style="color:#27ae60;">&#10004;</span>{% else %}<span style="color:#e74c3c; font-weight:700;">-{{ mat.shortage }}</span>{% endif %}</td>
+                </tr>
+                {% endfor %}
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- Roast Batch Suggestions -->
+{% if plan.roast_suggestions %}
+<div class="card" style="margin-bottom:16px;">
+    <div class="card-header"><strong>G&#7907;i &#253; m&#7867; rang</strong></div>
+    <div class="card-body">
+        {% for s in plan.roast_suggestions %}
+        <div style="border:1px solid #e5e7eb; border-radius:6px; padding:12px; margin-bottom:10px;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                <strong>{{ s.green_bean_name }}</strong>
+                <span>
+                    {% if s.sufficient %}<span style="color:#27ae60;">&#10004; &#272;&#7911; h&#224;ng</span>
+                    {% else %}<span style="color:#e74c3c;">&#10008; Thi&#7871;u {{ s.shortage }}kg</span>{% endif %}
+                </span>
+            </div>
+            <div style="font-size:0.9em; color:#666; margin-bottom:6px;">
+                C&#7847;n: <strong>{{ s.total_kg_needed }}kg</strong> |
+                T&#7891;n: {{ s.available_kg }}kg |
+                Yield TB: {{ s.avg_yield }}% |
+                Output d&#7921; ki&#7871;n: {{ s.expected_output_kg }}kg
+            </div>
+            {% if s.batch_suggestions %}
+            <table class="data-table" style="font-size:0.85em;">
+                <thead><tr><th>#</th><th>M&#225;y</th><th>Nh&#226;n xanh (kg)</th><th>Output d&#7921; ki&#7871;n (kg)</th></tr></thead>
+                <tbody>
+                {% for bs in s.batch_suggestions %}
+                <tr>
+                    <td>M&#7867; {{ bs.batch_num }}</td>
+                    <td>{{ bs.machine }}</td>
+                    <td>{{ bs.green_kg }}</td>
+                    <td>{{ bs.expected_output }}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            {% endif %}
+        </div>
+        {% endfor %}
+        <a href="{% url 'batch_create' %}" class="btn btn-primary btn-sm" style="margin-top:8px;">T&#7841;o m&#7867; rang</a>
+    </div>
+</div>
+{% endif %}
+
+<!-- Packaging Material Summary -->
+{% if plan.packaging_summary %}
+<div class="card" style="margin-bottom:16px;">
+    <div class="card-header"><strong>V&#7853;t li&#7879;u &#273;&#243;ng g&#243;i</strong></div>
+    <div class="card-body">
+        <table class="data-table" style="font-size:0.9em;">
+            <thead><tr><th>V&#7853;t li&#7879;u</th><th>C&#7847;n</th><th>T&#7891;n kho</th><th></th></tr></thead>
+            <tbody>
+            {% for p in plan.packaging_summary %}
+            <tr>
+                <td>{{ p.name }}</td>
+                <td><strong>{{ p.qty_needed }}</strong> {{ p.unit }}</td>
+                <td>{{ p.qty_available }} {{ p.unit }}</td>
+                <td>{% if p.sufficient %}<span style="color:#27ae60;">&#10004;</span>{% else %}<span style="color:#e74c3c; font-weight:700;">-{{ p.shortage }}</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- Unmapped / No Recipe -->
+{% if plan.unmapped_items %}
+<div class="card" style="margin-bottom:16px; border-color:#e74c3c;">
+    <div class="card-header" style="background:#fef2f2;"><strong style="color:#e74c3c;">Ch&#432;a map ({{ plan.unmapped_items|length }})</strong></div>
+    <div class="card-body">
+        <table class="data-table" style="font-size:0.9em;">
+            <thead><tr><th>PO</th><th>M&#227;</th><th>T&#234;n</th><th>SL</th></tr></thead>
+            <tbody>
+            {% for u in plan.unmapped_items %}
+            <tr>
+                <td>{{ u.order.po_code }}</td>
+                <td>{{ u.po_item.item_code }}</td>
+                <td>{{ u.po_item.item_name }}</td>
+                <td>{{ u.po_item.quantity_requested }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+{% if plan.no_recipe_items %}
+<div class="card" style="margin-bottom:16px; border-color:#f39c12;">
+    <div class="card-header" style="background:#fef9e7;"><strong style="color:#f39c12;">Ch&#432;a c&#243; c&#244;ng th&#7913;c ({{ plan.no_recipe_items|length }})</strong></div>
+    <div class="card-body">
+        <table class="data-table" style="font-size:0.9em;">
+            <thead><tr><th>PO</th><th>S&#7843;n ph&#7849;m</th><th>Bi&#7871;n th&#7875;</th></tr></thead>
+            <tbody>
+            {% for item in plan.no_recipe_items %}
+            <tr>
+                <td>{{ item.order.po_code }}</td>
+                <td>{{ item.product.name }}</td>
+                <td>{{ item.variant.get_bag_type_display }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}

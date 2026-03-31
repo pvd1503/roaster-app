@@ -1,0 +1,28 @@
+<!-- Reusable Search + Date Filter Bar (HTML only) -->
+<!-- CSS: static/css/search_filter.css | JS: static/js/search_filter.js -->
+<div class="search-filter-bar{% if hide_dates %} sfb-dates-hidden{% endif %}">
+    <div class="sfb-search">
+        <svg class="sfb-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+            stroke-width="1.5">
+            <circle cx="6.5" cy="6.5" r="5" />
+            <line x1="10" y1="10" x2="15" y2="15" />
+        </svg>
+        <input type="text" class="sfb-input" id="sfbSearch_{{ table_id|default:'default' }}"
+            placeholder="{{ search_placeholder|default:'🔍 Tìm kiếm...' }}"
+            oninput="sfbFilter('{{ table_id|default:'default' }}')">
+    </div>
+    <div class="sfb-dates">
+        <div class="sfb-date-group">
+            <label>Từ ngày</label>
+            <input type="date" class="sfb-date" id="sfbDateFrom_{{ table_id|default:'default' }}"
+                onchange="sfbFilter('{{ table_id|default:'default' }}')">
+        </div>
+        <div class="sfb-date-group">
+            <label>Đến ngày</label>
+            <input type="date" class="sfb-date" id="sfbDateTo_{{ table_id|default:'default' }}"
+                onchange="sfbFilter('{{ table_id|default:'default' }}')">
+        </div>
+        <button type="button" class="sfb-clear" onclick="sfbClear('{{ table_id|default:'default' }}')"
+            title="Xoá bộ lọc">✕</button>
+    </div>
+</div>

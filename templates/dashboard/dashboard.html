@@ -1,0 +1,713 @@
+{% extends 'base.html' %}
+{% load num_filters %}
+{% block title %}Dashboard{% endblock %}
+{% load humanize %}
+
+{% block extra_css %}
+<style>
+    /* ═══ HEADER ═══ */
+    .dash-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 28px;
+    }
+
+    .dash-header h2 {
+        font-size: 22px;
+        font-weight: 700;
+        color: var(--text-primary);
+    }
+
+    .month-f {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .month-f select {
+        background: var(--bg-input);
+        border: 1px solid var(--border);
+        color: var(--text-primary);
+        padding: 8px 14px;
+        border-radius: var(--radius-sm);
+        font-size: 13px;
+        font-family: var(--font);
+    }
+
+    .month-f button {
+        background: var(--accent-primary);
+        color: #fff;
+        border: none;
+        padding: 8px 18px;
+        border-radius: var(--radius-sm);
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        font-family: var(--font);
+        transition: var(--transition);
+    }
+
+    .month-f button:hover {
+        opacity: 0.9;
+        transform: translateY(-1px);
+    }
+
+    /* ═══ SECTION TITLE ═══ */
+    .section-title {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+        letter-spacing: 0.8px;
+        margin: 28px 0 14px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .section-title:first-of-type {
+        margin-top: 0;
+    }
+
+    /* ═══ KPI CARDS ═══ */
+    .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 14px;
+        margin-bottom: 10px;
+    }
+
+    .kpi-card {
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 18px 20px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        transition: var(--transition);
+        position: relative;
+        overflow: hidden;
+    }
+
+    .kpi-card::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 4px;
+        border-radius: var(--radius) 0 0 var(--radius);
+    }
+
+    .kpi-card:hover {
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+        transform: translateY(-2px);
+    }
+
+    /* Accent colors for left border */
+    .kpi-card.kpi-green::before {
+        background: #10b981;
+    }
+
+    .kpi-card.kpi-amber::before {
+        background: #f59e0b;
+    }
+
+    .kpi-card.kpi-blue::before {
+        background: #3b82f6;
+    }
+
+    .kpi-card.kpi-purple::before {
+        background: #8b5cf6;
+    }
+
+    .kpi-card.kpi-red::before {
+        background: #ef4444;
+    }
+
+    .kpi-card.kpi-teal::before {
+        background: #14b8a6;
+    }
+
+    .kpi-icon-wrap {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        flex-shrink: 0;
+    }
+
+    .kpi-icon-wrap.bg-green {
+        background: rgba(16, 185, 129, 0.1);
+    }
+
+    .kpi-icon-wrap.bg-amber {
+        background: rgba(245, 158, 11, 0.1);
+    }
+
+    .kpi-icon-wrap.bg-blue {
+        background: rgba(59, 130, 246, 0.1);
+    }
+
+    .kpi-icon-wrap.bg-purple {
+        background: rgba(139, 92, 246, 0.1);
+    }
+
+    .kpi-icon-wrap.bg-red {
+        background: rgba(239, 68, 68, 0.1);
+    }
+
+    .kpi-icon-wrap.bg-teal {
+        background: rgba(20, 184, 166, 0.1);
+    }
+
+    .kpi-info {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .kpi-label {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 4px;
+    }
+
+    .kpi-value {
+        font-size: 24px;
+        font-weight: 700;
+        color: var(--text-primary);
+        line-height: 1.1;
+    }
+
+    .kpi-unit {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text-muted);
+    }
+
+    /* ═══ CHARTS ═══ */
+    .chart-wrap {
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 24px;
+        margin-bottom: 10px;
+    }
+
+    .chart-wrap h3 {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        margin-bottom: 16px;
+    }
+
+    .chart-wrap canvas {
+        width: 100% !important;
+    }
+
+    /* ═══ TWO-COL LAYOUT ═══ */
+    .two-col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        margin-bottom: 10px;
+    }
+
+    @media (max-width: 900px) {
+        .two-col {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    /* ═══ DONUT + LEGEND ═══ */
+    .donut-wrap {
+        display: flex;
+        align-items: center;
+        gap: 28px;
+    }
+
+    .donut-canvas-wrap {
+        width: 180px;
+        height: 180px;
+        flex-shrink: 0;
+    }
+
+    .donut-legend {
+        flex: 1;
+        list-style: none;
+        padding: 0;
+        margin: 0;
+    }
+
+    .donut-legend li {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 0;
+        font-size: 13px;
+        color: var(--text-secondary);
+        border-bottom: 1px solid var(--border);
+    }
+
+    .donut-legend li:last-child {
+        border-bottom: none;
+    }
+
+    .legend-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        flex-shrink: 0;
+    }
+
+    .legend-value {
+        font-weight: 700;
+        color: var(--text-primary);
+        margin-left: auto;
+    }
+
+    /* ═══ MACHINE CARDS ═══ */
+    .machine-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 16px;
+        margin-bottom: 10px;
+    }
+
+    .machine-card {
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 20px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+    }
+
+    .gauge-wrap {
+        width: 80px;
+        height: 80px;
+        flex-shrink: 0;
+        position: relative;
+    }
+
+    .gauge-wrap canvas {
+        width: 80px !important;
+        height: 80px !important;
+    }
+
+    .gauge-percent {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--text-primary);
+    }
+
+    .machine-info {
+        flex: 1;
+    }
+
+    .machine-name {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--text-primary);
+        margin-bottom: 4px;
+    }
+
+    .machine-detail {
+        font-size: 12px;
+        color: var(--text-muted);
+        line-height: 1.6;
+    }
+
+    /* ═══ DETAIL TABLES ═══ */
+    .dtable-box {
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 20px;
+    }
+
+    .dtable-box h3 {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        margin-bottom: 12px;
+    }
+
+    @media (max-width: 768px) {
+        .kpi-grid {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .donut-wrap {
+            flex-direction: column;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dash-header">
+    <h2>📊 Báo Cáo Tổng Quan</h2>
+    <form class="month-f" method="get">
+        <select name="month">
+            {% for mv in month_choices %}
+            <option value="{{ mv.value }}" {% if mv.value == filter_month %}selected{% endif %}>{{ mv.label }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit">Lọc</button>
+    </form>
+</div>
+
+<!-- ═══ TỒN KHO ═══ -->
+<div class="section-title">📦 Tồn kho hiện tại</div>
+<div class="kpi-grid">
+    <div class="kpi-card kpi-green">
+        <div class="kpi-icon-wrap bg-green">🏭</div>
+        <div class="kpi-info">
+            <div class="kpi-label">Tổng tồn kho</div>
+            <div class="kpi-value">{{ total_inventory|fmtnum:1 }} <span class="kpi-unit">kg</span></div>
+        </div>
+    </div>
+    <div class="kpi-card kpi-teal">
+        <div class="kpi-icon-wrap bg-teal">🌿</div>
+        <div class="kpi-info">
+            <div class="kpi-label">Nhân xanh</div>
+            <div class="kpi-value">{{ total_green_bean|fmtnum:1 }} <span class="kpi-unit">kg</span></div>
+        </div>
+    </div>
+    <div class="kpi-card kpi-amber">
+        <div class="kpi-icon-wrap bg-amber">🔥</div>
+        <div class="kpi-info">
+            <div class="kpi-label">Đã rang (tháng)</div>
+            <div class="kpi-value">{{ total_roasted_stock|fmtnum:1 }} <span class="kpi-unit">kg</span></div>
+        </div>
+    </div>
+    <div class="kpi-card kpi-blue">
+        <div class="kpi-icon-wrap bg-blue">☕</div>
+        <div class="kpi-info">
+            <div class="kpi-label">Thành phẩm</div>
+            <div class="kpi-value">{{ total_finished_stock|fmtnum:1 }} <span class="kpi-unit">kg</span></div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ BIỂU ĐỒ 30 NGÀY ═══ -->
+<div class="section-title">📈 Biểu đồ 30 ngày gần nhất</div>
+<div class="chart-wrap">
+    <canvas id="overviewChart" height="260"></canvas>
+</div>
+
+<!-- ═══ XUẤT HÀNG + CHI PHÍ ═══ -->
+<div class="two-col">
+    <div>
+        <div class="section-title">🚚 Xuất hàng tháng</div>
+        <div class="kpi-grid" style="grid-template-columns:1fr 1fr 1fr">
+            <div class="kpi-card kpi-amber">
+                <div class="kpi-info">
+                    <div class="kpi-label">Tổng xuất</div>
+                    <div class="kpi-value" style="font-size:20px">{{ total_export_kg|fmtnum:1 }} <span
+                            class="kpi-unit">kg</span></div>
+                </div>
+            </div>
+            <div class="kpi-card kpi-blue">
+                <div class="kpi-info">
+                    <div class="kpi-label">Đơn hàng</div>
+                    <div class="kpi-value" style="font-size:20px">{{ total_export_orders }}</div>
+                </div>
+            </div>
+            <div class="kpi-card kpi-purple">
+                <div class="kpi-info">
+                    <div class="kpi-label">Sản phẩm</div>
+                    <div class="kpi-value" style="font-size:20px">{{ total_export_items }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div>
+        <div class="section-title">💰 Chi phí sản xuất</div>
+        <div class="kpi-grid" style="grid-template-columns:1fr 1fr">
+            <div class="kpi-card kpi-red">
+                <div class="kpi-info">
+                    <div class="kpi-label">Tổng chi phí</div>
+                    <div class="kpi-value" style="font-size:20px">{{ cost_summary.grand_total }} <span
+                            class="kpi-unit">đ</span></div>
+                </div>
+            </div>
+            <div class="kpi-card kpi-purple">
+                <div class="kpi-info">
+                    <div class="kpi-label">TB trên 1 kg</div>
+                    <div class="kpi-value" style="font-size:20px">{{ cost_summary.avg_cost_per_kg }} <span
+                            class="kpi-unit">đ/kg</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ BIỂU ĐỒ DONUT CHI PHÍ ═══ -->
+<div class="section-title">📊 Phân bổ chi phí</div>
+<div class="chart-wrap">
+    <div class="donut-wrap">
+        <div class="donut-canvas-wrap">
+            <canvas id="costDonut"></canvas>
+        </div>
+        <ul class="donut-legend">
+            <li>
+                <span class="legend-dot" style="background:#f59e0b"></span>
+                Nguyên liệu
+                <span class="legend-value">{{ cost_summary.green_bean_cost }} đ</span>
+            </li>
+            <li>
+                <span class="legend-dot" style="background:#3b82f6"></span>
+                Điện nước &amp; Khác
+                <span class="legend-value">{{ cost_summary.total_production_cost }} đ</span>
+            </li>
+            <li>
+                <span class="legend-dot" style="background:#10b981"></span>
+                Thưởng
+                <span class="legend-value">{{ cost_summary.bonus_cost }} đ</span>
+            </li>
+        </ul>
+    </div>
+</div>
+
+<!-- ═══ CÔNG SUẤT MÁY ═══ -->
+<div class="section-title">⚙️ Công suất máy (tháng)</div>
+<div class="machine-grid">
+    {% for m in machines %}
+    <div class="machine-card">
+        <div class="gauge-wrap">
+            <canvas id="gauge_{{ forloop.counter }}"></canvas>
+            <div class="gauge-percent">{{ m.utilization_percent }}%</div>
+        </div>
+        <div class="machine-info">
+            <div class="machine-name">{{ m.machine_name }}</div>
+            <div class="machine-detail">Thực tế: {{ m.actual_output_kg|fmtnum:0 }} kg</div>
+            <div class="machine-detail">Tối đa: {{ m.max_capacity_kg|fmtnum:0 }} kg</div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="kpi-card kpi-blue">
+        <div class="kpi-icon-wrap bg-blue">⚙️</div>
+        <div class="kpi-info">
+            <div class="kpi-label">Chưa có dữ liệu máy</div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- ═══ NĂNG SUẤT NHÂN SỰ ═══ -->
+<div class="section-title">👥 Năng suất nhân sự</div>
+<div class="kpi-grid">
+    <div class="kpi-card kpi-amber">
+        <div class="kpi-icon-wrap bg-amber">⚡</div>
+        <div class="kpi-info">
+            <div class="kpi-label">Sản lượng rang</div>
+            <div class="kpi-value">{{ total_roasted_month_kg|fmtnum:1 }} <span class="kpi-unit">kg</span></div>
+        </div>
+    </div>
+    <div class="kpi-card kpi-green">
+        <div class="kpi-icon-wrap bg-green">🎯</div>
+        <div class="kpi-info">
+            <div class="kpi-label">Tỷ lệ Yield</div>
+            <div class="kpi-value">{{ avg_yield }}%</div>
+        </div>
+    </div>
+    <div class="kpi-card kpi-blue">
+        <div class="kpi-icon-wrap bg-blue">🔄</div>
+        <div class="kpi-info">
+            <div class="kpi-label">Tổng mẻ rang</div>
+            <div class="kpi-value">{{ total_batches }}</div>
+        </div>
+    </div>
+    <div class="kpi-card kpi-purple">
+        <div class="kpi-icon-wrap bg-purple">⏱️</div>
+        <div class="kpi-info">
+            <div class="kpi-label">Thời gian rang</div>
+            <div class="kpi-value">{{ total_roast_hours }} <span class="kpi-unit">giờ</span></div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ BẢNG CHI TIẾT ═══ -->
+<div class="section-title">📋 Chi tiết</div>
+<div class="two-col">
+    <div class="dtable-box">
+        <h3>👤 Nhân sự (tháng)</h3>
+        <table class="data-table" style="font-size:13px">
+            <thead>
+                <tr>
+                    <th>Nhân viên</th>
+                    <th>Sản lượng</th>
+                    <th>Mẻ</th>
+                    <th>Yield</th>
+                    <th>Kg/ngày</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in perf %}
+                <tr>
+                    <td><strong>{{ p.roaster_name }}</strong></td>
+                    <td style="font-weight:600">{{ p.total_roasted_kg|fmtnum:1 }} kg</td>
+                    <td>{{ p.total_batch_count }}</td>
+                    <td><span
+                            class="badge {% if p.avg_loss_percent > 20 %}badge-danger{% else %}badge-success{% endif %}">{{
+                            p.avg_loss_percent }}%</span></td>
+                    <td>{{ p.avg_output_per_day }} kg</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="empty-state" style="padding:20px">Chưa có dữ liệu</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="dtable-box">
+        <h3>⚙️ Chi tiết máy (tháng)</h3>
+        <table class="data-table" style="font-size:13px">
+            <thead>
+                <tr>
+                    <th>Máy</th>
+                    <th>Thực tế</th>
+                    <th>Tối đa</th>
+                    <th>Sử dụng</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in machines %}
+                <tr>
+                    <td><strong>{{ m.machine_name }}</strong></td>
+                    <td style="font-weight:600">{{ m.actual_output_kg|fmtnum:0 }} kg</td>
+                    <td style="color:var(--text-secondary)">{{ m.max_capacity_kg|fmtnum:0 }} kg</td>
+                    <td><span
+                            class="badge {% if m.utilization_percent > 80 %}badge-success{% elif m.utilization_percent > 40 %}badge-warning{% else %}badge-info{% endif %}">{{
+                            m.utilization_percent }}%</span></td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="4" class="empty-state" style="padding:20px">Chưa có dữ liệu</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    /* ── Overview Bar/Line Chart ── */
+    new Chart(document.getElementById('overviewChart'), {
+        type: 'bar',
+        data: {
+            labels: {{ chart_labels| safe }},
+        datasets: [
+        {
+            label: 'Nhân xanh nhập',
+            data: {{ chart_green| safe }},
+        backgroundColor: 'rgba(16,185,129,0.55)',
+        borderRadius: 6,
+        order: 2
+            },
+        {
+            label: 'Đã rang',
+            data: {{ chart_roasted| safe }},
+        backgroundColor: 'rgba(245,158,11,0.55)',
+        borderRadius: 6,
+        order: 2
+            },
+        {
+            label: 'Đã xuất',
+            data: {{ chart_exported| safe }},
+        type: 'line',
+        borderColor: '#3b82f6',
+        backgroundColor: 'rgba(59,130,246,0.06)',
+        borderWidth: 2,
+        fill: true,
+        tension: 0.35,
+        pointRadius: 3,
+        pointBackgroundColor: '#3b82f6',
+        order: 1
+            }
+    ]
+    },
+        options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+            legend: {
+                position: 'top',
+                labels: { color: '#4a5568', font: { family: 'Inter', size: 12 }, usePointStyle: true, padding: 20 }
+            },
+            tooltip: { backgroundColor: '#1a1a2e', titleFont: { family: 'Inter' }, bodyFont: { family: 'Inter' }, cornerRadius: 8, padding: 12 }
+        },
+        scales: {
+            x: { grid: { color: 'rgba(0,0,0,0.04)' }, ticks: { color: '#718096', font: { family: 'Inter', size: 10 }, maxTicksLimit: 10 } },
+            y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.04)' }, ticks: { color: '#718096', font: { family: 'Inter', size: 10 } } }
+        }
+    }
+});
+
+    /* ── Cost Donut Chart ── */
+    new Chart(document.getElementById('costDonut'), {
+        type: 'doughnut',
+        data: {
+            labels: {{ cost_chart_labels| safe }},
+        datasets: [{
+            data: {{ cost_chart_values| safe }},
+        backgroundColor: ['#f59e0b', '#3b82f6', '#10b981'],
+        borderWidth: 0,
+        hoverOffset: 8
+        }]
+    },
+        options: {
+        cutout: '65%',
+        responsive: true,
+        plugins: {
+            legend: { display: false },
+            tooltip: { backgroundColor: '#1a1a2e', titleFont: { family: 'Inter' }, bodyFont: { family: 'Inter' }, cornerRadius: 8, padding: 12 }
+        }
+    }
+});
+
+    /* ── Machine Gauge (mini donuts) ── */
+    {% for m in machines %}
+    (function () {
+        var pct = {{ m.utilization_percent }
+    };
+    var color = pct > 80 ? '#16a34a' : pct > 40 ? '#d97706' : '#3b82f6';
+    new Chart(document.getElementById('gauge_{{ forloop.counter }}'), {
+        type: 'doughnut',
+        data: {
+            datasets: [{
+                data: [pct, 100 - pct],
+                backgroundColor: [color, '#f0f1f5'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            cutout: '72%',
+            responsive: true,
+            plugins: { legend: { display: false }, tooltip: { enabled: false } },
+            animation: { animateRotate: true, duration: 1000 }
+        }
+    });
+}) ();
+    {% endfor %}
+</script>
+{% endblock %}

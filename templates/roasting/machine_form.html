@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}Thêm Máy Rang{% endblock %}
+{% block page_title %}Thêm Máy Rang Mới{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <div class="card">
+        <form method="post" data-confirm="Xác nhận thêm máy rang mới?">
+            {% csrf_token %}
+            <div class="form-group">
+                <label class="form-label">Tên máy *</label>
+                <input type="text" name="name" class="form-input" required placeholder="VD: Máy Rang A, Probat UG22">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Công suất tối đa/ngày (kg) *</label>
+                <input type="number" name="max_capacity_per_day_kg" class="form-input" required step="0.01" min="0.01"
+                    placeholder="VD: 100">
+            </div>
+            <div style="display:flex;gap:10px;margin-top:8px">
+                <button type="submit" class="btn btn-primary">💾 Lưu</button>
+                <a href="{% url 'machine_list' %}" class="btn btn-secondary">Hủy</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,290 @@
+{% extends 'base.html' %}
+{% block title %}Đơn Sản Xuất{% endblock %}
+{% block page_title %}📋 Đơn Sản Xuất{% endblock %}
+
+{% block page_actions %}
+<a href="{% url 'store_order_upload' %}"
+    style="background:linear-gradient(135deg,var(--accent-primary),var(--accent-secondary));color:#fff;padding:8px 18px;border-radius:8px;font-size:13px;font-weight:600;text-decoration:none;transition:all .2s">
+    📄 Upload PDF
+</a>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .filter-bar {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 16px;
+        flex-wrap: wrap
+    }
+
+    .filter-bar select {
+        background: var(--bg-input);
+        border: 1px solid var(--border);
+        color: var(--text-primary);
+        padding: 7px 12px;
+        border-radius: var(--radius-sm);
+        font-size: 12px;
+        font-family: var(--font)
+    }
+
+    .filter-bar button {
+        background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+        color: #fff;
+        border: none;
+        padding: 7px 14px;
+        border-radius: var(--radius-sm);
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+        font-family: var(--font)
+    }
+
+    .stat-row {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+        margin-bottom: 18px
+    }
+
+    @media(max-width:768px) {
+        .stat-row {
+            grid-template-columns: repeat(2, 1fr)
+        }
+    }
+
+    .stat-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 16px;
+        position: relative;
+        overflow: hidden
+    }
+
+    .stat-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px
+    }
+
+    .stat-card.c-all::before {
+        background: linear-gradient(90deg, #a78bfa, #7c3aed)
+    }
+
+    .stat-card.c-pending::before {
+        background: linear-gradient(90deg, #fbbf24, #f59e0b)
+    }
+
+    .stat-card.c-confirmed::before {
+        background: linear-gradient(90deg, #60a5fa, #3b82f6)
+    }
+
+    .stat-card.c-shipped::before {
+        background: linear-gradient(90deg, #34d399, #22c55e)
+    }
+
+    .stat-card .s-icon {
+        font-size: 20px;
+        margin-bottom: 4px
+    }
+
+    .stat-card .s-label {
+        font-size: 10px;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+        letter-spacing: .4px
+    }
+
+    .stat-card .s-value {
+        font-size: 24px;
+        font-weight: 700
+    }
+
+    .order-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        background: var(--bg-card);
+        border-radius: var(--radius);
+        border: 1px solid var(--border);
+        overflow: hidden
+    }
+
+    .order-table th {
+        text-align: left;
+        padding: 10px 14px;
+        background: var(--bg-secondary);
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: .5px;
+        color: var(--text-secondary);
+        font-weight: 500
+    }
+
+    .order-table td {
+        padding: 10px 14px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.08)
+    }
+
+    .order-table tr:hover {
+        background: rgba(200, 149, 108, 0.04)
+    }
+
+    .order-table a {
+        color: var(--text-primary);
+        text-decoration: none;
+        font-weight: 600
+    }
+
+    .order-table a:hover {
+        color: var(--accent-primary)
+    }
+
+    .badge-status {
+        font-size: 11px;
+        padding: 3px 10px;
+        border-radius: 6px;
+        font-weight: 600;
+        white-space: nowrap
+    }
+
+    .badge-pending {
+        background: rgba(245, 158, 11, 0.15);
+        color: #f59e0b
+    }
+
+    .badge-confirmed {
+        background: rgba(59, 130, 246, 0.15);
+        color: #3b82f6
+    }
+
+    .badge-in_production {
+        background: rgba(249, 115, 22, 0.15);
+        color: #f97316
+    }
+
+    .badge-shipped {
+        background: rgba(34, 197, 94, 0.15);
+        color: #22c55e
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 60px 20px;
+        color: var(--text-secondary)
+    }
+
+    .empty-state .icon {
+        font-size: 48px;
+        margin-bottom: 12px
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Filter -->
+<form class="filter-bar" method="get">
+    <span style="font-size:12px;color:var(--text-secondary)">📅</span>
+    <select name="month">
+        {% for mo in month_options %}
+        <option value="{{ mo.value }}" {% if mo.selected %}selected{% endif %}>{{ mo.label }}</option>
+        {% endfor %}
+    </select>
+    <select name="status">
+        <option value="">Tất cả trạng thái</option>
+        {% if status_filter == "pending" %}
+        <option value="pending" selected>🟡 Chờ xử lý</option>
+        {% else %}
+        <option value="pending">🟡 Chờ xử lý</option>
+        {% endif %}
+        {% if status_filter == "confirmed" %}
+        <option value="confirmed" selected>🔵 Đã xác nhận</option>
+        {% else %}
+        <option value="confirmed">🔵 Đã xác nhận</option>
+        {% endif %}
+        {% if status_filter == "in_production" %}
+        <option value="in_production" selected>🟠 Đang SX</option>
+        {% else %}
+        <option value="in_production">🟠 Đang SX</option>
+        {% endif %}
+        {% if status_filter == "shipped" %}
+        <option value="shipped" selected>🟢 Đã xuất</option>
+        {% else %}
+        <option value="shipped">🟢 Đã xuất</option>
+        {% endif %}
+    </select>
+    <button type="submit">Lọc</button>
+</form>
+
+<!-- Stats -->
+<div class="stat-row">
+    <div class="stat-card c-all">
+        <div class="s-icon">📋</div>
+        <div class="s-label">Tổng đơn</div>
+        <div class="s-value">{{ total_orders }}</div>
+    </div>
+    <div class="stat-card c-pending">
+        <div class="s-icon">🟡</div>
+        <div class="s-label">Chờ xử lý</div>
+        <div class="s-value">{{ pending_count }}</div>
+    </div>
+    <div class="stat-card c-confirmed">
+        <div class="s-icon">🔵</div>
+        <div class="s-label">Đã xác nhận</div>
+        <div class="s-value">{{ confirmed_count }}</div>
+    </div>
+    <div class="stat-card c-shipped">
+        <div class="s-icon">🟢</div>
+        <div class="s-label">Đã xuất</div>
+        <div class="s-value">{{ shipped_count }}</div>
+    </div>
+</div>
+
+<!-- Table -->
+{% if orders %}
+<table class="order-table">
+    <thead>
+        <tr>
+            <th>Mã PO</th>
+            <th>Cửa hàng</th>
+            <th>Ngày đặt</th>
+            <th>Ngày nhận</th>
+            <th style="text-align:center">SP</th>
+            <th>Trạng thái</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for o in orders %}
+        <tr>
+            <td><a href="{% url 'store_order_detail' o.pk %}">{{ o.po_code }}</a></td>
+            <td>{{ o.store_name }}</td>
+            <td>{{ o.order_date|date:"d/m/Y" }}</td>
+            <td>{% if o.expected_date %}{{ o.expected_date|date:"d/m/Y" }}{% else %}-{% endif %}</td>
+            <td style="text-align:center">{{ o.total_items }}</td>
+            <td><span class="badge-status badge-{{ o.status }}">{{ o.get_status_display }}</span></td>
+            <td>
+                <a href="{% url 'store_order_detail' o.pk %}" style="font-size:12px;color:var(--accent-primary)">Chi
+                    tiết →</a>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<div class="empty-state">
+    <div class="icon">📄</div>
+    <p style="font-size:15px;font-weight:500;margin-bottom:8px">Chưa có đơn đặt hàng nào</p>
+    <p style="font-size:13px">Upload file PDF để bắt đầu nhận đơn từ cửa hàng</p>
+    <a href="{% url 'store_order_upload' %}"
+        style="display:inline-block;margin-top:12px;background:linear-gradient(135deg,var(--accent-primary),var(--accent-secondary));color:#fff;padding:10px 22px;border-radius:8px;font-size:13px;font-weight:600;text-decoration:none">
+        📄 Upload PDF
+    </a>
+</div>
+{% endif %}
+{% endblock %}

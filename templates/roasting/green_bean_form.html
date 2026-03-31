@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block title %}Nhập lô nhân xanh{% endblock %}
+{% block page_title %}Nhập Lô Nhân Xanh Mới{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <div class="card">
+        <form method="post" data-confirm="Xác nhận nhập lô nhân xanh mới?">
+            {% csrf_token %}
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Mã lô *</label>
+                    <input type="text" name="lot_code" class="form-input" required placeholder="VD: LOT-2026-001">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Ngày nhập *</label>
+                    <input type="date" name="import_date" class="form-input" required value="{{ today }}">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Xuất xứ *</label>
+                    <input type="text" name="origin" class="form-input" required placeholder="VD: Đắk Lắk, Lâm Đồng">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nhà cung cấp *</label>
+                    <input type="text" name="supplier" class="form-input" required placeholder="Tên NCC">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">Số lượng (kg) *</label>
+                    <input type="number" name="quantity_kg" class="form-input" required step="0.01" min="0.01"
+                        placeholder="0.00">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Giá/kg (VNĐ) *</label>
+                    <input type="number" name="price_per_kg" class="form-input" required min="0" placeholder="0">
+                </div>
+            </div>
+            <div style="display:flex;gap:10px;margin-top:8px">
+                <button type="submit" class="btn btn-primary">💾 Lưu</button>
+                <a href="{% url 'green_bean_list' %}" class="btn btn-secondary">Hủy</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

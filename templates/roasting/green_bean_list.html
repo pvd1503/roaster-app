@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% load num_filters %}
+{% block title %}Nhân Xanh{% endblock %}
+{% block page_title %}Quản Lý Nhân Xanh{% endblock %}
+
+{% block page_actions %}
+{% if user.role != 'roaster' %}
+<a href="{% url 'green_bean_create' %}" class="btn btn-primary btn-sm">+ Nhập lô mới</a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="stat-grid" style="margin-bottom:20px">
+    <div class="stat-card">
+        <div class="stat-icon">🌿</div>
+        <div class="stat-label">Tổng tồn kho</div>
+        <div class="stat-value">{{ total_stock|fmtnum:1 }} <span class="stat-unit">kg</span></div>
+    </div>
+</div>
+
+<div class="data-table-container">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Mã lô</th>
+                <th>Xuất xứ</th>
+                <th>NCC</th>
+                <th>Ngày nhập</th>
+                <th>Số lượng (kg)</th>
+                <th>Tồn kho (kg)</th>
+                <th>Giá/kg</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for lot in lots %}
+            <tr>
+                <td><strong>{{ lot.lot_code }}</strong></td>
+                <td>{{ lot.origin }}</td>
+                <td>{{ lot.supplier }}</td>
+                <td>{{ lot.import_date }}</td>
+                <td>{{ lot.quantity_kg|fmtnum:1 }}</td>
+                <td>
+                    {% if lot.remaining_quantity_kg <= 0 %} <span class="badge badge-danger">Hết</span>
+                        {% elif lot.remaining_quantity_kg < lot.quantity_kg %} <span class="badge badge-warning">{{ lot.remaining_quantity_kg|fmtnum:1 }}</span>
+                            {% else %}
+                            <span class="badge badge-success">{{ lot.remaining_quantity_kg|fmtnum:1 }}</span>
+                            {% endif %}
+                </td>
+                <td>{{ lot.price_per_kg|fmtnum:0 }} ₫</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="7" class="empty-state">Chưa có dữ liệu nhân xanh</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

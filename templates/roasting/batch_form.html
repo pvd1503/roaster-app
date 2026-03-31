@@ -1,0 +1,186 @@
+{% extends 'base.html' %}
+{% block title %}Tạo Mẻ Rang{% endblock %}
+{% block page_title %}🔥 Tạo Mẻ Rang Mới{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <div class="card" style="margin-bottom:16px">
+        <div class="stat-label">
+            🌿 Tồn kho nhân xanh hiện tại
+        </div>
+        <div class="stat-value">
+            {{ total_stock }} <span class="stat-unit">kg</span>
+        </div>
+    </div>
+
+    <div class="card">
+        <form method="post" data-confirm="Xác nhận tạo mẻ rang?">
+            {% csrf_token %}
+
+            <!-- Row 1: Date + Machine -->
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">
+                        📅 Ngày rang *
+                    </label>
+                    <input type="date" name="roast_date" class="form-input" value="{{ today }}" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">
+                        ⚙️ Máy rang *
+                    </label>
+                    <select name="machine" class="form-select" required>
+                        <option value="">
+                            -- Chọn máy --
+                        </option>
+                        {% for m in machines %}
+                        <option value="{{ m.id }}">
+                            {{ m.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <!-- Row 2: Roaster -->
+            {% if user.role != 'roaster' %}
+            <div class="form-group">
+                <label class="form-label">
+                    👨‍🍳 Nhân viên rang *
+                </label>
+                <select name="roaster" class="form-select" required>
+                    <option value="">
+                        -- Chọn nhân viên --
+                    </option>
+                    {% for r in roasters %}
+                    <option value="{{ r.id }}">
+                        {{ r.get_full_name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+
+            <!-- Row 3: Green Coffee Selection -->
+            <div class="form-group">
+                <label class="form-label">
+                    🌿 Chọn cà nhân xanh (Green) *
+                </label>
+                <select name="green_coffee_source" class="form-select" id="greenSelect" onchange="onGreenSelect(this)"
+                    required>
+                    <option value="">
+                        -- Chọn nhân xanh --
+                    </option>
+                    {% for item in green_items %}
+                    <option value="{{ item.product_name }}" data-avail="{{ item.available_kg }}">
+                        {{ item.product_name }}
+                        ({{ item.f_avail }}kg còn)
+                    </option>
+                    {% endfor %}
+                </select>
+                <div id="roastedPreview" style="display:none;margin-top:8px;
+                    padding:10px;border-radius:8px;
+                    background:var(--bg-tertiary);
+                    border:1px solid var(--border)">
+                    <span style="color:var(--text-secondary);
+                        font-size:12px">
+                        Quy đổi thành:
+                    </span>
+                    <br>
+                    <strong id="roastedName" style="color:var(--success);
+                        font-size:14px">
+                    </strong>
+                </div>
+            </div>
+
+            <!-- Row 4: Weights -->
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">
+                        Nhân xanh sử dụng (kg) *
+                    </label>
+                    <input type="number" name="green_bean_used_kg" id="inputWeight" class="form-input" required
+                        step="0.01" min="0.01">
+                    <span class="form-help" id="maxHelp">
+                        Tối đa: {{ total_stock }} kg
+                    </span>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">
+                        Thành phẩm (kg) *
+                    </label>
+                    <input type="number" name="roasted_output_kg" class="form-input" required step="0.01" min="0.01">
+                </div>
+            </div>
+
+            <!-- Row 5: Profile + Duration -->
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">
+                        ☕ Profile rang
+                    </label>
+                    <input type="text" name="profile_name" class="form-input" placeholder="VD: Medium Roast">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">
+                        ⏱️ Thời gian rang (phút)
+                    </label>
+                    <input type="number" name="roast_duration" class="form-input" min="0" value="0">
+                </div>
+            </div>
+
+
+
+            <div style="display:flex;gap:10px;margin-top:12px">
+                <button type="submit" class="btn btn-primary">
+                    🔥 Tạo Mẻ Rang
+                </button>
+                <a href="{% url 'batch_list' %}" class="btn btn-secondary">
+                    Hủy
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function onGreenSelect(sel) {
+        var name = sel.value;
+        var preview = document.getElementById('roastedPreview');
+        var label = document.getElementById('roastedName');
+        var help = document.getElementById('maxHelp');
+        var inp = document.getElementById('inputWeight');
+
+        if (!name) {
+            preview.style.display = 'none';
+            return;
+        }
+
+        // Convert Green_ → Roasted_
+        var roasted = name;
+        var prefixes = ['Green_', 'GREEN_', 'green_'];
+        for (var i = 0; i < prefixes.length; i++) {
+            if (name.indexOf(prefixes[i]) === 0) {
+                roasted = 'Roasted_' + name.substring(prefixes[i].length);
+                break;
+            }
+        }
+        if (roasted === name) {
+            roasted = 'Roasted_' + name;
+        }
+
+        label.textContent = roasted;
+        preview.style.display = 'block';
+
+        // Update max weight from data attribute
+        var opt = sel.options[sel.selectedIndex];
+        var avail = opt.getAttribute('data-avail');
+        if (avail) {
+            inp.setAttribute('max', avail);
+            help.textContent = 'Tối đa: ' + parseFloat(avail).toFixed(1) + ' kg';
+        }
+    }
+</script>
+{% endblock %}

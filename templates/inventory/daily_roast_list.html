@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% load num_filters %}
+{% block title %}Mẻ Rang Hôm Nay{% endblock %}
+{% block page_title %}🔥 Mẻ Rang — {{ today|date:"d/m/Y" }}{% endblock %}
+
+{% block page_actions %}
+<a href="{% url 'daily_roast_create' %}" class="btn btn-primary btn-sm">+ Tạo mẻ rang</a>
+{% endblock %}
+
+{% block content %}
+<div class="data-table-container">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Nhân viên</th>
+                <th>Nhân Xanh → Roasted</th>
+                <th>Input (kg)</th>
+                <th>Output (kg)</th>
+                <th>Yield</th>
+                <th>Thời gian</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for b in batches %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <td><strong>{{ b.roaster.get_full_name|default:b.roaster.username }}</strong></td>
+                <td>
+                    <div style="font-size:12px;color:var(--text-secondary)">{{ b.green_coffee_name }}</div>
+                    <div style="font-weight:600;color:var(--success)">→ {{ b.roasted_product_name }}</div>
+                </td>
+                <td>{{ b.input_weight_kg|fmtnum:2 }}</td>
+                <td>{{ b.output_weight_kg|fmtnum:2 }}</td>
+                <td>
+                    <span
+                        class="badge {% if b.yield_percent >= 80 %}badge-success{% elif b.yield_percent >= 70 %}badge-warning{% else %}badge-danger{% endif %}">
+                        {{ b.yield_percent|fmtnum:1 }}%
+                    </span>
+                </td>
+                <td>{{ b.created_at|date:"H:i" }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="7" class="empty-state">
+                    Chưa có mẻ rang nào hôm nay.
+                    <a href="{% url 'daily_roast_create' %}" style="display:block;margin-top:12px">+ Tạo mẻ rang mới</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

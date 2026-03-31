@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% load num_filters %}
+{% block title %}Kiểm Kê Kho{% endblock %}
+{% block extra_css %}
+<style>
+.rf{display:flex;gap:12px;align-items:center;margin-bottom:24px;flex-wrap:wrap}
+.rf select,.rf input{background:var(--card-bg);border:1px solid var(--border);border-radius:8px;padding:8px 14px;color:var(--text-primary);font-size:.9rem}
+.bf{background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;border:none;padding:8px 20px;border-radius:8px;cursor:pointer;font-weight:600}
+.rt{width:100%;border-collapse:separate;border-spacing:0;background:var(--card-bg);border-radius:12px;overflow:hidden;border:1px solid var(--border);margin-top:16px}
+.rt th{background:rgba(255,255,255,.06);padding:12px 14px;text-align:right;font-size:.75rem;text-transform:uppercase;letter-spacing:.5px;color:var(--text-secondary);border-bottom:1px solid var(--border);white-space:nowrap}
+.rt th:first-child,.rt td:first-child{text-align:left;position:sticky;left:0;background:var(--card-bg);z-index:1;min-width:200px}
+.rt td{padding:10px 14px;text-align:right;font-size:.9rem;border-bottom:1px solid rgba(255,255,255,.04);font-variant-numeric:tabular-nums}
+.rt tbody tr:hover{background:rgba(255,255,255,.03)}
+.co{color:#94a3b8}.cp{color:#10b981}.ci{color:#38bdf8}.cx{color:#f59e0b}.cs{color:#ef4444}.ca{color:#a78bfa}.cc{color:#fff;font-weight:700}
+.rt tfoot td{font-weight:700;border-top:2px solid var(--border);background:rgba(255,255,255,.04);padding:14px}
+.ut{font-size:.75rem;color:var(--text-secondary);margin-left:4px}
+.ct{font-size:.7rem;padding:2px 8px;border-radius:10px;background:rgba(99,102,241,.15);color:#a5b4fc;margin-left:6px;white-space:nowrap}
+.sr{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.sc{background:var(--card-bg);border:1px solid var(--border);border-radius:10px;padding:16px;text-align:center}
+.sc .sv{font-size:1.4rem;font-weight:700;margin-top:4px}
+.sc .sl{font-size:.8rem;color:var(--text-secondary)}
+.tw{overflow-x:auto;border-radius:12px}
+</style>
+{% endblock %}
+{% block content %}
+<h1 style="font-size:1.5rem;font-weight:700;margin-bottom:16px">📋 Kiểm Kê Kho &mdash; {{ period_label }}</h1>
+
+<form method="get" class="rf">
+<select name="month">
+{% for m in months %}
+<option value="{{ m.value }}"
+{% if m.value == month %}selected{% endif %}
+>{{ m.label }}</option>
+{% endfor %}
+</select>
+<input type="number" name="year"
+value="{{ year }}" min="2024" max="2030"
+style="width:100px">
+<select name="category">
+<option value="">Tất cả</option>
+{% for c in categories %}
+<option value="{{ c }}"
+{% if c == selected_category %}selected{% endif %}
+>{{ c }}</option>
+{% endfor %}
+</select>
+<button type="submit" class="bf">🔍 Lọc</button>
+</form>
+
+<div class="sr">
+<div class="sc" style="border-left:3px solid #94a3b8">
+<div class="sl">Tồn đầu kỳ</div>
+<div class="sv co">{{ totals.opening|fmtnum:2 }}</div>
+</div>
+<div class="sc" style="border-left:3px solid #10b981">
+<div class="sl">Tổng nhập</div>
+<div class="sv cp">+{{ totals.purchase|fmtnum:2 }}</div>
+</div>
+<div class="sc" style="border-left:3px solid #ef4444">
+<div class="sl">Tổng xuất (SX + NB)</div>
+<div class="sv cs">-{{ totals.prod_out|fmtnum:2 }}</div>
+</div>
+<div class="sc" style="border-left:3px solid #fff">
+<div class="sl">Tồn cuối kỳ</div>
+<div class="sv cc">{{ totals.closing|fmtnum:2 }}</div>
+</div>
+</div>
+
+<div class="tw">
+<table class="rt">
+<thead><tr>
+<th style="text-align:left">Hàng hoá</th>
+<th>Tồn đầu</th><th>Nhập</th>
+<th>SX (In)</th><th>SX (Out)</th>
+<th>Xuất NB</th><th>Đ.chỉnh</th>
+<th>Tồn cuối</th>
+</tr></thead>
+<tbody>
+{% for row in rows %}
+<tr>
+<td>{{ row.item.name }} <span class="ut">{{ row.item.unit_name }}</span> <span class="ct">{{ row.item.category_name }}</span></td>
+<td class="co">{{ row.opening|fmtnum:2 }}</td>
+<td class="cp">{% if row.purchase %}+{{ row.purchase|fmtnum:2 }}{% else %}&mdash;{% endif %}</td>
+<td class="ci">{% if row.prod_in %}+{{ row.prod_in|fmtnum:2 }}{% else %}&mdash;{% endif %}</td>
+<td class="cx">{% if row.prod_out %}-{{ row.prod_out|fmtnum:2 }}{% else %}&mdash;{% endif %}</td>
+<td class="cs">{% if row.internal_sale %}-{{ row.internal_sale|fmtnum:2 }}{% else %}&mdash;{% endif %}</td>
+<td class="ca">{% if row.adjustment %}{{ row.adjustment|fmtnum:2 }}{% else %}&mdash;{% endif %}</td>
+<td class="cc">{{ row.closing|fmtnum:2 }}</td>
+</tr>
+{% empty %}
+<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--text-secondary)">Không có dữ liệu</td></tr>
+{% endfor %}
+</tbody>
+{% if rows %}
+<tfoot><tr>
+<td>TỔNG CỘNG</td>
+<td class="co">{{ totals.opening|fmtnum:2 }}</td>
+<td class="cp">+{{ totals.purchase|fmtnum:2 }}</td>
+<td class="ci">+{{ totals.prod_in|fmtnum:2 }}</td>
+<td class="cx">-{{ totals.prod_out|fmtnum:2 }}</td>
+<td class="cs">-{{ totals.internal_sale|fmtnum:2 }}</td>
+<td class="ca">{{ totals.adjustment|fmtnum:2 }}</td>
+<td class="cc">{{ totals.closing|fmtnum:2 }}</td>
+</tr></tfoot>
+{% endif %}
+</table>
+</div>
+{% endblock %}

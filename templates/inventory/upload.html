@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% load num_filters %}
+{% block title %}Upload Tồn Kho{% endblock %}
+{% block page_title %}📤 Upload Tồn Kho Đầu Ngày{% endblock %}
+
+{% block content %}
+<div class="charts-grid">
+    <!-- Upload Form -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">Upload File Excel</span>
+        </div>
+        <form method="post" enctype="multipart/form-data" data-confirm="Xác nhận import dữ liệu tồn kho?">
+            {% csrf_token %}
+            <div class="form-group">
+                <label class="form-label">Tên thư mục (XRDDMMYY) *</label>
+                <input type="text" name="folder_name" class="form-input" required placeholder="VD: XR220226"
+                    pattern="[Xx][Rr]\d{6}" title="Format: XRDDMMYY (ví dụ: XR220226 = 22/02/2026)">
+                <span class="form-help">Format: XR + Ngày(2) + Tháng(2) + Năm(2). Ví dụ: XR220226 = 22/02/2026</span>
+            </div>
+            <div class="form-group">
+                <label class="form-label">File Excel (.xlsx) *</label>
+                <input type="file" name="excel_file" class="form-input" required accept=".xlsx,.xls,.xlsm"
+                    id="excelFileInput">
+                <span class="form-help">File phải chứa cột A (tên sản phẩm) và cột G (số lượng kg)</span>
+            </div>
+
+            <!-- Preview area -->
+            <div id="filePreview"
+                style="display:none;margin-bottom:16px;padding:12px;background:var(--bg-secondary);border-radius:var(--radius-sm)">
+                <span class="detail-label">📄 File đã chọn</span>
+                <p id="fileName" style="margin-top:4px;font-weight:500"></p>
+            </div>
+
+            <button type="submit" class="btn btn-primary">📤 Import Dữ Liệu</button>
+        </form>
+    </div>
+
+    <!-- Instructions -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">📋 Hướng dẫn</span>
+        </div>
+        <div style="font-size:14px;color:var(--text-secondary);line-height:1.8">
+            <p><strong>Format thư mục:</strong> XRDDMMYY</p>
+            <p style="margin-bottom:12px">VD: <code
+                    style="background:var(--bg-secondary);padding:2px 6px;border-radius:4px">XR150326</code> =
+                15/03/2026</p>
+
+            <p><strong>Format Excel:</strong></p>
+            <div
+                style="margin:8px 0 12px;padding:12px;background:var(--bg-secondary);border-radius:var(--radius-sm);font-family:monospace;font-size:12px">
+                <div style="display:flex;gap:40px;margin-bottom:4px;color:var(--text-secondary)">
+                    <span>Cột A</span><span style="margin-left:auto">Cột G</span>
+                </div>
+                <div style="color:var(--success)">Green_A_Per.Amazonas... &nbsp;&nbsp;&nbsp; 150.50</div>
+                <div style="color:var(--info)">Roasted_A_K.W.Karimikui &nbsp;&nbsp;&nbsp; 45.00</div>
+            </div>
+
+            <p>• <span style="color:var(--success)">Green_</span> → Nhân xanh chưa rang</p>
+            <p>• <span style="color:var(--info)">Roasted_</span> → Đã rang (bán thành phẩm)</p>
+            <p>• Bỏ qua dòng không có số lượng hoặc ≤ 0</p>
+            <p>• <span style="color:var(--danger)">Không thể import trùng ngày</span></p>
+        </div>
+    </div>
+</div>
+
+<!-- Import History -->
+{% if recent_imports %}
+<div class="card" style="margin-top:20px">
+    <div class="card-header">
+        <span class="card-title">🕐 Lịch Sử Import</span>
+    </div>
+    <div class="data-table-container">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Ngày</th>
+                    <th>Thư mục</th>
+                    <th>File</th>
+                    <th>Green</th>
+                    <th>Roasted</th>
+                    <th>Trạng thái</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in recent_imports %}
+                <tr>
+                    <td>{{ log.date|date:"d/m/Y" }}</td>
+                    <td><strong>{{ log.folder_name }}</strong></td>
+                    <td>{{ log.file_name }}</td>
+                    <td>{{ log.green_count }} mục ({{ log.total_green_kg|fmtnum:1 }}kg)</td>
+                    <td>{{ log.roasted_count }} mục ({{ log.total_roasted_kg|fmtnum:1 }}kg)</td>
+                    <td>
+                        {% if log.status == 'SUCCESS' %}
+                        <span class="badge badge-success">Thành công</span>
+                        {% else %}
+                        <span class="badge badge-danger" title="{{ log.error_message }}">Lỗi</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<script>
+    document.getElementById('excelFileInput').addEventListener('change', function (e) {
+        const preview = document.getElementById('filePreview');
+        const nameEl = document.getElementById('fileName');
+        if (this.files.length) {
+            preview.style.display = 'block';
+            nameEl.textContent = this.files[0].name + ' (' + (this.files[0].size / 1024).toFixed(1) + ' KB)';
+        } else {
+            preview.style.display = 'none';
+        }
+    });
+</script>
+{% endblock %}

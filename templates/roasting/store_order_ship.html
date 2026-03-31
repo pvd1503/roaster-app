@@ -1,0 +1,589 @@
+{% extends 'base.html' %}
+{% block title %}Xuất Hàng — {{ order.po_code }}{% endblock %}
+{% block page_title %}🚚 Xuất Hàng — {{ order.po_code }}{% endblock %}
+
+{% block page_actions %}
+<a href="{% url 'store_order_detail' order.pk %}"
+    style="color:var(--text-secondary);font-size:13px;text-decoration:none">← Quay lại đơn</a>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .ship-layout {
+        display: flex;
+        flex-direction: column;
+        gap: 16px
+    }
+
+    .ship-cols {
+        display: grid;
+        grid-template-columns: 1fr 380px;
+        gap: 16px
+    }
+
+    @media(max-width:1000px) {
+        .ship-cols {
+            grid-template-columns: 1fr
+        }
+    }
+
+    .panel {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 18px
+    }
+
+    .panel-title {
+        font-size: 14px;
+        font-weight: 600;
+        margin-bottom: 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px
+    }
+
+    /* Mapping section */
+    .mapping-section {
+        border-left: 3px solid var(--accent-primary)
+    }
+
+    .map-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        margin-bottom: 6px;
+        font-size: 13px;
+        background: var(--bg-secondary)
+    }
+
+    .map-item .po-name {
+        flex: 1;
+        font-weight: 500
+    }
+
+    .map-item .po-qty {
+        color: var(--text-secondary);
+        font-size: 12px;
+        min-width: 60px;
+        text-align: right
+    }
+
+    .map-item .arrow {
+        color: var(--accent-primary);
+        font-weight: 700
+    }
+
+    .map-item .fp-name {
+        color: #22c55e;
+        font-weight: 600
+    }
+
+    .map-item.unmapped {
+        border: 1px dashed var(--border)
+    }
+
+    .map-item.unmapped .fp-name {
+        color: var(--text-secondary);
+        font-style: italic
+    }
+
+    .map-select {
+        padding: 5px 8px;
+        background: var(--bg-input);
+        border: 1px solid var(--border);
+        color: var(--text-primary);
+        border-radius: 6px;
+        font-size: 12px;
+        font-family: var(--font);
+        max-width: 180px
+    }
+
+    .badge-mapped {
+        background: rgba(34, 197, 94, 0.15);
+        color: #22c55e;
+        font-size: 10px;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-weight: 600
+    }
+
+    .badge-unmapped {
+        background: rgba(245, 158, 11, 0.15);
+        color: #f59e0b;
+        font-size: 10px;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-weight: 600
+    }
+
+    /* Stock table */
+    .search-input {
+        width: 100%;
+        padding: 8px 12px;
+        background: var(--bg-input);
+        border: 1px solid var(--border);
+        color: var(--text-primary);
+        border-radius: 6px;
+        font-size: 13px;
+        margin-bottom: 8px;
+        font-family: var(--font)
+    }
+
+    .stock-wrap {
+        max-height: 300px;
+        overflow-y: auto
+    }
+
+    .stock-tbl {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px
+    }
+
+    .stock-tbl th {
+        text-align: left;
+        padding: 7px 10px;
+        color: var(--text-secondary);
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: .5px;
+        border-bottom: 1px solid var(--border);
+        position: sticky;
+        top: 0;
+        background: var(--bg-card)
+    }
+
+    .stock-tbl td {
+        padding: 6px 10px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.08)
+    }
+
+    .stock-tbl tr:hover {
+        background: rgba(200, 149, 108, 0.04)
+    }
+
+    .badge-bag {
+        font-size: 11px;
+        padding: 2px 9px;
+        border-radius: 4px;
+        font-weight: 600
+    }
+
+    .badge-5kg {
+        background: rgba(239, 68, 68, 0.15);
+        color: #ef4444
+    }
+
+    .badge-1kg {
+        background: rgba(245, 158, 11, 0.15);
+        color: #f59e0b
+    }
+
+    .badge-200g {
+        background: rgba(34, 197, 94, 0.15);
+        color: #22c55e
+    }
+
+    .badge-125g {
+        background: rgba(59, 130, 246, 0.15);
+        color: #3b82f6
+    }
+
+    .btn-add {
+        background: rgba(200, 149, 108, 0.15);
+        color: var(--accent-primary);
+        border: none;
+        padding: 4px 12px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 600;
+        transition: var(--transition);
+        font-family: var(--font)
+    }
+
+    .btn-add:hover {
+        background: var(--accent-primary);
+        color: #fff
+    }
+
+    /* Cart */
+    .cart-items {
+        max-height: 250px;
+        overflow-y: auto;
+        margin-bottom: 8px
+    }
+
+    .cart-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px;
+        background: var(--bg-secondary);
+        border-radius: 6px;
+        margin-bottom: 4px;
+        font-size: 13px
+    }
+
+    .cart-item .name {
+        flex: 1;
+        font-weight: 500
+    }
+
+    .cart-item .qty-input {
+        width: 48px;
+        text-align: center;
+        background: var(--bg-primary);
+        border: 1px solid var(--border);
+        color: var(--text-primary);
+        border-radius: 4px;
+        padding: 3px;
+        font-size: 13px;
+        font-family: var(--font)
+    }
+
+    .cart-item .remove {
+        color: var(--danger);
+        cursor: pointer;
+        font-size: 13px;
+        padding: 2px 5px;
+        border: none;
+        background: none
+    }
+
+    .cart-total {
+        padding: 6px 0;
+        font-size: 14px;
+        font-weight: 600;
+        display: flex;
+        justify-content: space-between
+    }
+
+    .customer-select {
+        width: 100%;
+        padding: 8px 12px;
+        background: var(--bg-input);
+        border: 1px solid var(--border);
+        color: var(--text-primary);
+        border-radius: 6px;
+        font-size: 13px;
+        font-family: var(--font);
+        margin-bottom: 8px
+    }
+
+    .btn-ship {
+        width: 100%;
+        padding: 11px;
+        background: linear-gradient(135deg, #22c55e, #16a34a);
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        font-family: var(--font);
+        transition: all .2s
+    }
+
+    .btn-ship:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 16px rgba(34, 197, 94, 0.4)
+    }
+
+    .btn-ship:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+        transform: none
+    }
+
+    .btn-auto {
+        background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+        color: #fff;
+        border: none;
+        padding: 8px 16px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        font-family: var(--font);
+        transition: all .2s
+    }
+
+    .btn-auto:hover {
+        transform: translateY(-1px)
+    }
+
+    .btn-auto:disabled {
+        opacity: 0.4;
+        cursor: not-allowed
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ship-layout">
+    <!-- Mapping section -->
+    <div class="panel mapping-section">
+        <div class="panel-title">
+            🔗 Mapping sản phẩm
+            <span class="badge-mapped" id="badgeMapped">{{ suggestions|length }} đã map</span>
+            {% if unmapped_items %}<span class="badge-unmapped" id="badgeUnmapped">{{ unmapped_items|length }} chưa
+                map</span>{% endif %}
+        </div>
+
+        {% for s in suggestions %}
+        <div class="map-item">
+            <span class="po-name">{{ s.po_item_name }}</span>
+            <span class="po-qty">{{ s.po_qty }} {{ s.po_unit }}</span>
+            <span class="arrow">→</span>
+            <span class="fp-name">{{ s.fp_name }} ({{ s.bag_label }})</span>
+            <span class="badge-mapped">✓</span>
+        </div>
+        {% endfor %}
+
+        {% for u in unmapped_items %}
+        <div class="map-item unmapped" id="unmap-{{ forloop.counter0 }}">
+            <span class="po-name">{{ u.item_name }}</span>
+            <span class="po-qty">{{ u.quantity }} {{ u.unit }}</span>
+            <span class="arrow">→</span>
+            <select class="map-select"
+                onchange="mapProduct({{ forloop.counter0 }}, this.value, '{{ u.item_code|escapejs }}', '{{ u.item_name|escapejs }}')"
+                data-code="{{ u.item_code }}">
+                <option value="">— Chọn SP —</option>
+                {% for s in stock_list %}
+                <option value="{{ s.fp_id }}|{{ s.bag_type }}|{{ s.fp_name|escapejs }}|{{ s.bag_label }}">
+                    {{ s.fp_name }} ({{ s.bag_label }})
+                </option>
+                {% endfor %}
+            </select>
+            <span class="badge-unmapped">?</span>
+        </div>
+        {% endfor %}
+
+        {% if suggestions %}
+        <div style="margin-top:10px">
+            <button type="button" class="btn-auto" onclick="autoFillCart()">
+                ⚡ Tự động điền theo mapping
+            </button>
+        </div>
+        {% endif %}
+
+        {% if not suggestions and not unmapped_items %}
+        <div style="color:var(--text-secondary);font-size:13px;padding:10px">
+            Chưa có mapping nào. Chọn sản phẩm thủ công từ kho bên dưới.
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Main columns -->
+    <div class="ship-cols">
+        <!-- LEFT: Stock list -->
+        <div class="panel">
+            <div class="panel-title">📦 Kho thành phẩm</div>
+            <input type="text" class="search-input" id="searchProduct" placeholder="🔍 Tìm sản phẩm..."
+                oninput="filterProducts()">
+            <div class="stock-wrap">
+                <table class="stock-tbl">
+                    <thead>
+                        <tr>
+                            <th>Sản phẩm</th>
+                            <th>Loại túi</th>
+                            <th style="text-align:center">Tồn kho</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="stockBody">
+                        {% for s in stock_list %}
+                        <tr data-name="{{ s.fp_name|lower }}">
+                            <td><strong>{{ s.fp_name }}</strong></td>
+                            <td><span class="badge-bag badge-{{ s.bag_type }}">{{ s.bag_label }}</span></td>
+                            <td style="text-align:center;font-weight:600">{{ s.available }}</td>
+                            <td>
+                                <button type="button" class="btn-add"
+                                    onclick="addToCart({{ s.fp_id }},'{{ s.fp_name|escapejs }}','{{ s.bag_type }}','{{ s.bag_label }}',{{ s.available }},{{ s.weight }})">+
+                                    Thêm</button>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4"
+                                style="text-align:center;color:var(--text-secondary);padding:30px;font-size:13px">
+                                Chưa có thành phẩm đã đóng gói</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- RIGHT: Cart -->
+        <form method="post" id="shipForm" class="panel" style="display:flex;flex-direction:column">
+            {% csrf_token %}
+            <div class="panel-title">🧾 Đơn xuất <span id="cartCount"
+                    style="background:var(--bg-secondary);padding:2px 7px;border-radius:8px;font-size:11px;color:var(--text-secondary)">0</span>
+            </div>
+
+            <label style="font-size:11px;color:var(--text-secondary);margin-bottom:3px">Kho nhận</label>
+            <select name="customer_id" class="customer-select">
+                <option value="">— Tự động: {{ order.store_name }} —</option>
+                {% for c in customers %}
+                <option value="{{ c.id }}">{{ c.name }}</option>
+                {% endfor %}
+            </select>
+
+            <div class="cart-items" id="cartItems">
+                <div style="text-align:center;color:var(--text-secondary);padding:16px;font-size:13px">Bấm "+ Thêm"
+                    hoặc "⚡ Tự động điền"</div>
+            </div>
+
+            <div class="cart-total">
+                <span>Tổng cộng</span>
+                <span id="cartTotal">0 kg · 0 túi</span>
+            </div>
+
+            <input type="hidden" name="items" id="itemsJson" value="[]">
+            <input type="hidden" name="mappings" id="mappingsJson" value="[]">
+            <button type="submit" class="btn-ship" id="btnShip" disabled>🚚 Xuất Hàng</button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    var suggestions = {{ suggestions_json| safe }};
+    var newMappings = [];
+
+    function filterProducts() {
+        var q = document.getElementById('searchProduct').value.toLowerCase();
+        var rows = document.querySelectorAll('#stockBody tr[data-name]');
+        for (var i = 0; i < rows.length; i++) {
+            rows[i].style.display = rows[i].getAttribute('data-name').indexOf(q) >= 0 ? '' : 'none';
+        }
+    }
+
+    var cart = [];
+
+    function addToCart(fpId, fpName, bagType, bagLabel, maxQty, weight) {
+        var e = cart.find(function (c) { return c.fp_id === fpId && c.bag_type === bagType; });
+        if (e) {
+            if (e.quantity < maxQty) e.quantity++;
+            else { alert('Tối đa!'); return; }
+        }
+        else cart.push({ fp_id: fpId, fp_name: fpName, bag_type: bagType, bag_label: bagLabel, quantity: 1, max: maxQty, weight: weight });
+        renderCart();
+    }
+
+    function removeFromCart(i) { cart.splice(i, 1); renderCart(); }
+
+    function updateQty(i, v) {
+        var q = parseInt(v) || 0;
+        if (q <= 0) { removeFromCart(i); return; }
+        if (q > cart[i].max) q = cart[i].max;
+        cart[i].quantity = q; renderCart();
+    }
+
+    function renderCart() {
+        var el = document.getElementById('cartItems');
+        if (!cart.length) {
+            el.innerHTML = '<div style="text-align:center;color:var(--text-secondary);padding:16px;font-size:13px">Bấm "+ Thêm" hoặc "⚡ Tự động điền"</div>';
+            document.getElementById('cartCount').textContent = '0';
+            document.getElementById('cartTotal').textContent = '0 kg · 0 túi';
+            document.getElementById('itemsJson').value = '[]';
+            document.getElementById('btnShip').disabled = true;
+            return;
+        }
+        var h = '', tkg = 0, tb = 0;
+        for (var i = 0; i < cart.length; i++) {
+            var c = cart[i], kg = (c.quantity * c.weight).toFixed(1);
+            tkg += c.quantity * c.weight; tb += c.quantity;
+            h += '<div class="cart-item"><span class="name">' + c.fp_name + '</span>' +
+                '<span class="badge-bag badge-' + c.bag_type + '">' + c.bag_label + '</span>' +
+                '<input type="number" class="qty-input" value="' + c.quantity + '" min="1" max="' + c.max + '" onchange="updateQty(' + i + ',this.value)">' +
+                '<span style="color:var(--text-secondary);font-size:11px;min-width:40px;text-align:right">' + kg + 'kg</span>' +
+                '<button type="button" class="remove" onclick="removeFromCart(' + i + ')">✕</button></div>';
+        }
+        el.innerHTML = h;
+        document.getElementById('cartCount').textContent = cart.length;
+        document.getElementById('cartTotal').textContent = tkg.toFixed(1) + ' kg · ' + tb + ' túi';
+        document.getElementById('itemsJson').value = JSON.stringify(cart);
+        document.getElementById('btnShip').disabled = false;
+    }
+
+    function autoFillCart() {
+        cart = [];
+        for (var i = 0; i < suggestions.length; i++) {
+            var s = suggestions[i];
+            if (s.available > 0) {
+                // Calculate how many bags needed
+                var needQty = Math.ceil(s.po_qty / (s.weight || 1));
+                var qty = Math.min(needQty, s.available);
+                cart.push({
+                    fp_id: s.fp_id, fp_name: s.fp_name,
+                    bag_type: s.bag_type, bag_label: s.bag_label,
+                    quantity: qty, max: s.available, weight: s.weight
+                });
+            }
+        }
+        // Merge duplicates
+        var merged = [];
+        for (var i = 0; i < cart.length; i++) {
+            var c = cart[i], found = false;
+            for (var j = 0; j < merged.length; j++) {
+                if (merged[j].fp_id === c.fp_id && merged[j].bag_type === c.bag_type) {
+                    merged[j].quantity = Math.min(merged[j].quantity + c.quantity, merged[j].max);
+                    found = true; break;
+                }
+            }
+            if (!found) merged.push(Object.assign({}, c));
+        }
+        cart = merged;
+        renderCart();
+    }
+
+    var initialMapped = {{ suggestions| length }};
+    var initialUnmapped = {{ unmapped_items| length }};
+    var mappedCount = 0;
+
+    function updateBadgeCounts() {
+        var m = document.getElementById('badgeMapped');
+        var u = document.getElementById('badgeUnmapped');
+        if (m) m.textContent = (initialMapped + mappedCount) + ' đã map';
+        if (u) {
+            var left = initialUnmapped - mappedCount;
+            if (left > 0) { u.textContent = left + ' chưa map'; u.style.display = ''; }
+            else { u.style.display = 'none'; }
+        }
+    }
+
+    function mapProduct(idx, val, itemCode, itemName) {
+        if (!val) return;
+        var parts = val.split('|');
+        var fpId = parseInt(parts[0]);
+        var bagType = parts[1];
+        var fpName = parts[2];
+        var bagLabel = parts[3];
+
+        // Update UI
+        var el = document.getElementById('unmap-' + idx);
+        var badge = el.querySelector('.badge-unmapped');
+        if (badge) { badge.className = 'badge-mapped'; badge.textContent = '✓ Đã map'; mappedCount++; updateBadgeCounts(); }
+
+        // Save mapping
+        newMappings.push({
+            item_code: itemCode,
+            item_name: itemName,
+            fp_id: fpId,
+            bag_type: bagType
+        });
+        document.getElementById('mappingsJson').value = JSON.stringify(newMappings);
+    }
+
+    document.getElementById('shipForm').addEventListener('submit', function (e) {
+        if (!cart.length) { e.preventDefault(); alert('Chưa có sản phẩm!'); }
+    });
+</script>
+{% endblock %}

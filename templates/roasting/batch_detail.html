@@ -1,0 +1,153 @@
+{% extends 'base.html' %}
+{% load num_filters %}
+{% load static %}
+{% block title %}{{ batch.batch_code }}{% endblock %}
+{% block page_title %}Chi Tiết Mẻ Rang{% endblock %}
+
+{% block page_actions %}
+<a href="{% url 'batch_list' %}" class="btn btn-secondary btn-sm">← Danh sách</a>
+{% if batch.qr_code_path %}
+<a href="/trace/{{ batch.batch_code }}/" class="btn btn-primary btn-sm" target="_blank">🔗 Trace</a>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom:20px">
+    <div class="card-header">
+        <span class="card-title">Batch {{ batch.batch_code }}</span>
+        <span class="badge badge-info">{{ batch.profile_name|default:"N/A" }}</span>
+    </div>
+
+    <div class="detail-grid">
+        <div class="detail-item">
+            <span class="detail-label">Ngày rang</span>
+            <span class="detail-value">{{ batch.roast_date }}</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">Máy rang</span>
+            <span class="detail-value">{{ batch.machine.name }}</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">Nhân viên</span>
+            <span class="detail-value">{{ batch.roaster.get_full_name|default:batch.roaster.username }}</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">Nhân xanh sử dụng</span>
+            <span class="detail-value">{{ batch.green_bean_used_kg|fmtnum:1 }} kg</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">Thành phẩm</span>
+            <span class="detail-value">{{ batch.roasted_output_kg|fmtnum:1 }} kg</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">Hao hụt</span>
+            <span class="detail-value">
+                <span
+                    class="badge {% if batch.loss_percent > 20 %}badge-danger{% elif batch.loss_percent > 15 %}badge-warning{% else %}badge-success{% endif %}">
+                    {{ batch.loss_percent|fmtnum:1 }}%
+                </span>
+            </span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">Nhiệt độ</span>
+            <span class="detail-value">{{ batch.temperature_start }}°C → {{ batch.temperature_end }}°C</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">Thời gian rang</span>
+            <span class="detail-value">{{ batch.roast_duration }} phút</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">Điểm QC</span>
+            <span class="detail-value">{{ batch.qc_score }}/100</span>
+        </div>
+    </div>
+
+    {% if batch.qc_note %}
+    <div style="margin-top:12px;padding:12px;background:var(--bg-secondary);border-radius:var(--radius-sm);">
+        <span class="detail-label">Ghi chú QC</span>
+        <p style="margin-top:4px">{{ batch.qc_note }}</p>
+    </div>
+    {% endif %}
+
+    {% if batch.qr_code_path %}
+    <div style="margin-top:16px">
+        <span class="detail-label">QR Code</span><br>
+        <img src="/media/{{ batch.qr_code_path }}" alt="QR" class="qr-code-img" style="margin-top:8px">
+    </div>
+    {% endif %}
+</div>
+
+<!-- Green Bean Usage (FIFO) -->
+<div class="card" style="margin-bottom:20px">
+    <div class="card-header">
+        <span class="card-title">🌿 Nguyên liệu sử dụng (FIFO)</span>
+    </div>
+    <div class="data-table-container">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Mã lô</th>
+                    <th>Xuất xứ</th>
+                    <th>Sử dụng (kg)</th>
+                    <th>Giá/kg</th>
+                    <th>Thành tiền</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in usages %}
+                <tr>
+                    <td>{{ u.green_bean_lot.lot_code }}</td>
+                    <td>{{ u.green_bean_lot.origin }}</td>
+                    <td>{{ u.quantity_used_kg|fmtnum:2 }}</td>
+                    <td>{{ u.price_per_kg|fmtnum:0 }} ₫</td>
+                    <td>{{ u.cost|fmtnum:0 }} ₫</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" style="text-align:center;color:var(--text-secondary)">Không có dữ liệu</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Cost (Admin/Manager only) -->
+{% if cost_data %}
+<div class="card">
+    <div class="card-header">
+        <span class="card-title">💰 Chi Phí Batch</span>
+    </div>
+    <div class="detail-grid">
+        <div class="detail-item">
+            <span class="detail-label">Chi phí nhân xanh</span>
+            <span class="detail-value">{{ cost_data.green_bean_cost|fmtnum:0 }} ₫</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">Đóng gói</span>
+            <span class="detail-value">{{ cost_data.packaging_cost|fmtnum:0 }} ₫</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">Điện</span>
+            <span class="detail-value">{{ cost_data.electricity_cost|fmtnum:0 }} ₫</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">Dụng cụ</span>
+            <span class="detail-value">{{ cost_data.tool_cost|fmtnum:0 }} ₫</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label">Khác</span>
+            <span class="detail-value">{{ cost_data.other_cost|fmtnum:0 }} ₫</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label" style="color:var(--accent-primary)">TỔNG CHI PHÍ</span>
+            <span class="detail-value" style="color:var(--accent-primary);font-size:20px">{{ cost_data.total_cost|fmtnum:0 }} ₫</span>
+        </div>
+        <div class="detail-item">
+            <span class="detail-label" style="color:var(--accent-primary)">GIÁ VỐN/KG</span>
+            <span class="detail-value" style="color:var(--accent-primary);font-size:20px">{{ cost_data.cost_per_kg|fmtnum:0 }} ₫</span>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

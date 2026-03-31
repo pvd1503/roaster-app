@@ -1,0 +1,22 @@
+# Credentials & secrets
+credentials/
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+db.sqlite3
+
+# IDE
+.vscode/
+.idea/
+
+# Media
+media/
+
+# OS
+.DS_Store
+
+# Claude
+.claude/

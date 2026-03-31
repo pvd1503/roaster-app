@@ -1,0 +1,316 @@
+{% extends 'base.html' %}
+{% block title %}{{ order.po_code }}{% endblock %}
+{% block page_title %}📋 {{ order.po_code }}{% endblock %}
+
+{% block page_actions %}
+<a href="{% url 'store_order_list' %}" style="color:var(--text-secondary);font-size:13px;text-decoration:none">← Danh
+    sách đơn</a>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .detail-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+        margin-bottom: 18px
+    }
+
+    @media(max-width:768px) {
+        .detail-grid {
+            grid-template-columns: 1fr
+        }
+    }
+
+    .info-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 20px
+    }
+
+    .info-card h3 {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: .5px;
+        color: var(--text-secondary);
+        margin-bottom: 12px
+    }
+
+    .info-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 6px 0;
+        font-size: 13px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.06)
+    }
+
+    .info-row .label {
+        color: var(--text-secondary)
+    }
+
+    .info-row .value {
+        font-weight: 500
+    }
+
+    .status-banner {
+        padding: 14px 20px;
+        border-radius: var(--radius);
+        margin-bottom: 18px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center
+    }
+
+    .status-pending {
+        background: rgba(245, 158, 11, 0.1);
+        border: 1px solid rgba(245, 158, 11, 0.2)
+    }
+
+    .status-confirmed {
+        background: rgba(59, 130, 246, 0.1);
+        border: 1px solid rgba(59, 130, 246, 0.2)
+    }
+
+    .status-in_production {
+        background: rgba(249, 115, 22, 0.1);
+        border: 1px solid rgba(249, 115, 22, 0.2)
+    }
+
+    .status-shipped {
+        background: rgba(34, 197, 94, 0.1);
+        border: 1px solid rgba(34, 197, 94, 0.2)
+    }
+
+    .status-text {
+        font-size: 14px;
+        font-weight: 600
+    }
+
+    .item-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        background: var(--bg-card);
+        border-radius: var(--radius);
+        border: 1px solid var(--border);
+        overflow: hidden
+    }
+
+    .item-table th {
+        text-align: left;
+        padding: 10px 14px;
+        background: var(--bg-secondary);
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: .5px;
+        color: var(--text-secondary);
+        font-weight: 500
+    }
+
+    .item-table td {
+        padding: 10px 14px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.08)
+    }
+
+    .item-table tfoot td {
+        font-weight: 700;
+        border-top: 2px solid var(--border)
+    }
+
+    .action-bar {
+        display: flex;
+        gap: 10px;
+        margin-top: 18px;
+        flex-wrap: wrap
+    }
+
+    .btn-action {
+        padding: 10px 22px;
+        border-radius: var(--radius-sm);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        border: none;
+        font-family: var(--font);
+        transition: all .2s;
+        text-decoration: none;
+        display: inline-block
+    }
+
+    .btn-action:hover {
+        transform: translateY(-1px)
+    }
+
+    .btn-confirm {
+        background: linear-gradient(135deg, #3b82f6, #2563eb);
+        color: #fff
+    }
+
+    .btn-confirm:hover {
+        box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3)
+    }
+
+    .btn-production {
+        background: linear-gradient(135deg, #f97316, #ea580c);
+        color: #fff
+    }
+
+    .btn-production:hover {
+        box-shadow: 0 4px 12px rgba(249, 115, 22, 0.3)
+    }
+
+    .btn-ship {
+        background: linear-gradient(135deg, #22c55e, #16a34a);
+        color: #fff
+    }
+
+    .btn-ship:hover {
+        box-shadow: 0 4px 12px rgba(34, 197, 94, 0.3)
+    }
+
+    .btn-invoice {
+        background: linear-gradient(135deg, #a78bfa, #7c3aed);
+        color: #fff
+    }
+
+    .btn-invoice:hover {
+        box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3)
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Status Banner -->
+<div class="status-banner status-{{ order.status }}">
+    <span class="status-text">{{ order.get_status_display }}</span>
+    <span style="font-size:12px;color:var(--text-secondary)">
+        {% if order.confirmed_at %}Xác nhận: {{ order.confirmed_at|date:"d/m/Y H:i" }}{% endif %}
+        {% if order.shipped_at %} · Xuất: {{ order.shipped_at|date:"d/m/Y H:i" }}{% endif %}
+    </span>
+</div>
+
+<!-- Info Cards -->
+<div class="detail-grid">
+    <div class="info-card">
+        <h3>🏪 Thông tin cửa hàng</h3>
+        <div class="info-row">
+            <span class="label">Tên</span>
+            <span class="value">{{ order.store_name }}</span>
+        </div>
+        {% if order.store_code %}
+        <div class="info-row">
+            <span class="label">Mã kho</span>
+            <span class="value">{{ order.store_code }}</span>
+        </div>
+        {% endif %}
+        {% if order.store_phone %}
+        <div class="info-row">
+            <span class="label">SĐT</span>
+            <span class="value">{{ order.store_phone }}</span>
+        </div>
+        {% endif %}
+        {% if order.store_address %}
+        <div class="info-row">
+            <span class="label">Địa chỉ</span>
+            <span class="value">{{ order.store_address }}</span>
+        </div>
+        {% endif %}
+    </div>
+    <div class="info-card">
+        <h3>📋 Thông tin đơn hàng</h3>
+        <div class="info-row">
+            <span class="label">Mã PO</span>
+            <span class="value">{{ order.po_code }}</span>
+        </div>
+        <div class="info-row">
+            <span class="label">Ngày đặt</span>
+            <span class="value">{{ order.order_date|date:"d/m/Y" }}</span>
+        </div>
+        {% if order.expected_date %}
+        <div class="info-row">
+            <span class="label">Ngày muốn nhận</span>
+            <span class="value">{{ order.expected_date|date:"d/m/Y" }}</span>
+        </div>
+        {% endif %}
+        {% if order.reference_code %}
+        <div class="info-row">
+            <span class="label">Tham chiếu</span>
+            <span class="value">{{ order.reference_code }}</span>
+        </div>
+        {% endif %}
+        {% if order.note %}
+        <div class="info-row">
+            <span class="label">Ghi chú</span>
+            <span class="value">{{ order.note }}</span>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Items Table -->
+<table class="item-table">
+    <thead>
+        <tr>
+            <th>#</th>
+            <th>Mã hàng</th>
+            <th>Tên hàng</th>
+            <th>ĐVT</th>
+            <th style="text-align:center">SL yêu cầu</th>
+            <th style="text-align:center">SL đã xuất</th>
+            <th>Ghi chú</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in order.items.all %}
+        <tr>
+            <td>{{ forloop.counter }}</td>
+            <td style="font-size:11px;color:var(--text-secondary)">{{ item.item_code }}</td>
+            <td><strong>{{ item.item_name }}</strong></td>
+            <td>{{ item.unit }}</td>
+            <td style="text-align:center;font-weight:600">{{ item.quantity_requested }}</td>
+            <td
+                style="text-align:center;color:{% if item.quantity_shipped > 0 %}#22c55e{% else %}var(--text-secondary){% endif %}">
+                {{ item.quantity_shipped }}</td>
+            <td style="font-size:12px;color:var(--text-secondary)">{{ item.note }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+    <tfoot>
+        <tr>
+            <td colspan="4">Tổng cộng</td>
+            <td style="text-align:center">{{ order.total_quantity }}</td>
+            <td></td>
+            <td></td>
+        </tr>
+    </tfoot>
+</table>
+
+<!-- Action Buttons -->
+<div class="action-bar">
+    {% if order.status == 'pending' %}
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="confirm">
+        <button type="submit" class="btn-action btn-confirm">✅ Xác nhận sản xuất</button>
+    </form>
+    {% endif %}
+
+    {% if order.status == 'confirmed' %}
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="start_production">
+        <button type="submit" class="btn-action btn-production">🔥 Bắt đầu sản xuất</button>
+    </form>
+    {% endif %}
+
+    {% if order.status == 'confirmed' or order.status == 'in_production' %}
+    <a href="{% url 'store_order_plan' order.pk %}" class="btn-action btn-production" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);">📊 Kế hoạch sản xuất</a>
+    <a href="{% url 'store_order_ship' order.pk %}" class="btn-action btn-ship">🚚 Xuất hàng</a>
+    {% endif %}
+
+    {% if order.status == 'shipped' %}
+    <a href="{% url 'store_order_invoice' order.pk %}" class="btn-action btn-invoice">🧾 Xem hoá đơn</a>
+    {% endif %}
+</div>
+{% endblock %}

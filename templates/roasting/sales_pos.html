@@ -1,0 +1,695 @@
+{% extends 'base.html' %}
+{% load num_filters %}
+{% block title %}Xuất Nội Bộ{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* ── Page Layout ── */
+    .sales-page {
+        display: grid;
+        grid-template-columns: 360px 1fr;
+        gap: 18px;
+        min-height: calc(100vh - 80px)
+    }
+
+    @media(max-width:1100px) {
+        .sales-page {
+            grid-template-columns: 1fr
+        }
+    }
+
+    /* ── Left Panel ── */
+    .dash-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-width: 0
+    }
+
+    .month-f {
+        display: flex;
+        align-items: center;
+        gap: 8px
+    }
+
+    .month-f select {
+        background: var(--bg-input);
+        border: 1px solid var(--border);
+        color: var(--text-primary);
+        padding: 7px 12px;
+        border-radius: var(--radius-sm);
+        font-size: 12px;
+        font-family: var(--font);
+        min-width: 140px
+    }
+
+    .month-f button {
+        background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+        color: #fff;
+        border: none;
+        padding: 7px 14px;
+        border-radius: var(--radius-sm);
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+        font-family: var(--font)
+    }
+
+    .month-f button:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(200, 149, 108, 0.3)
+    }
+
+    /* Mini stat grid for compact left panel */
+    .mini-stat-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px
+    }
+
+    .mini-stat-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 14px;
+        position: relative;
+        overflow: hidden
+    }
+
+    .mini-stat-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+        opacity: 1
+    }
+
+    .mini-stat-card.a-amber::before {
+        background: linear-gradient(90deg, #fbbf24, #f59e0b)
+    }
+
+    .mini-stat-card.a-blue::before {
+        background: linear-gradient(90deg, #60a5fa, #3b82f6)
+    }
+
+    .mini-stat-card.a-green::before {
+        background: linear-gradient(90deg, #34d399, #22c55e)
+    }
+
+    .mini-stat-card .ms-icon {
+        font-size: 18px;
+        margin-bottom: 4px
+    }
+
+    .mini-stat-card .ms-label {
+        font-size: 9px;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+        letter-spacing: .5px;
+        margin-bottom: 2px
+    }
+
+    .mini-stat-card .ms-value {
+        font-size: 22px;
+        font-weight: 700
+    }
+
+    .mini-stat-card .ms-unit {
+        font-size: 11px;
+        color: var(--text-secondary);
+        font-weight: 400
+    }
+
+    /* Chart & Store */
+    .chart-wrap-sm {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 14px
+    }
+
+    .chart-wrap-sm h3 {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        margin-bottom: 10px
+    }
+
+    .chart-wrap-sm canvas {
+        width: 100% !important;
+        height: 140px !important
+    }
+
+    .store-box {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 14px;
+        flex: 1;
+        overflow-y: auto
+    }
+
+    .store-box h3 {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        margin-bottom: 10px
+    }
+
+    .store-tbl {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11px
+    }
+
+    .store-tbl th {
+        text-align: left;
+        padding: 5px 6px;
+        color: var(--text-secondary);
+        font-size: 9px;
+        text-transform: uppercase;
+        letter-spacing: .4px;
+        border-bottom: 1px solid var(--border)
+    }
+
+    .store-tbl td {
+        padding: 5px 6px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.06)
+    }
+
+    .store-tbl tr:hover {
+        background: rgba(200, 149, 108, 0.04)
+    }
+
+    .store-rank {
+        color: var(--text-secondary);
+        font-size: 9px;
+        width: 14px
+    }
+
+    .store-bar {
+        height: 3px;
+        border-radius: 2px;
+        background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+        margin-top: 2px
+    }
+
+    .latest-badge {
+        font-size: 9px;
+        color: var(--text-secondary);
+        display: block;
+        margin-top: 1px
+    }
+
+    /* ── Right POS Panel ── */
+    .pos-panel {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 22px;
+        display: flex;
+        flex-direction: column
+    }
+
+    .pos-header {
+        display: flex;
+        gap: 14px;
+        margin-bottom: 14px;
+        align-items: end;
+        flex-wrap: wrap
+    }
+
+    .pos-header label {
+        font-size: 13px;
+        color: var(--text-secondary);
+        display: block;
+        margin-bottom: 4px
+    }
+
+    .pos-header select,
+    .pos-header input {
+        background: var(--bg-input);
+        border: 1px solid var(--border);
+        color: var(--text-primary);
+        padding: 9px 14px;
+        border-radius: var(--radius-sm);
+        font-size: 14px;
+        font-family: var(--font)
+    }
+
+    .pos-header select {
+        width: 100%
+    }
+
+    .search-box {
+        width: 100%;
+        padding: 9px 14px;
+        background: var(--bg-input);
+        border: 1px solid var(--border);
+        color: var(--text-primary);
+        border-radius: var(--radius-sm);
+        font-size: 14px;
+        margin-bottom: 10px;
+        font-family: var(--font)
+    }
+
+    .search-box::placeholder {
+        color: var(--text-secondary)
+    }
+
+    .stock-wrap {
+        flex: 1;
+        overflow-y: auto;
+        max-height: 300px
+    }
+
+    .stock-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px
+    }
+
+    .stock-table th {
+        text-align: left;
+        padding: 8px 10px;
+        color: var(--text-secondary);
+        font-weight: 500;
+        border-bottom: 1px solid var(--border);
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: .5px;
+        position: sticky;
+        top: 0;
+        background: var(--bg-card)
+    }
+
+    .stock-table td {
+        padding: 7px 10px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.08)
+    }
+
+    .stock-table tr:hover {
+        background: rgba(200, 149, 108, 0.04)
+    }
+
+    .badge-bag {
+        font-size: 11px;
+        padding: 3px 10px;
+        border-radius: 4px;
+        font-weight: 600
+    }
+
+    .badge-5kg {
+        background: rgba(239, 68, 68, 0.15);
+        color: #ef4444
+    }
+
+    .badge-1kg {
+        background: rgba(245, 158, 11, 0.15);
+        color: #f59e0b
+    }
+
+    .badge-200g {
+        background: rgba(34, 197, 94, 0.15);
+        color: #22c55e
+    }
+
+    .badge-125g {
+        background: rgba(59, 130, 246, 0.15);
+        color: #3b82f6
+    }
+
+    .btn-add {
+        background: rgba(200, 149, 108, 0.15);
+        color: var(--accent-primary);
+        border: none;
+        padding: 5px 14px;
+        border-radius: var(--radius-xs);
+        cursor: pointer;
+        font-size: 13px;
+        font-weight: 600;
+        transition: var(--transition);
+        font-family: var(--font)
+    }
+
+    .btn-add:hover {
+        background: var(--accent-primary);
+        color: #fff
+    }
+
+    .cart-sep {
+        border-top: 1px solid var(--border);
+        margin: 10px 0;
+        padding-top: 10px
+    }
+
+    .cart-title {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--text-primary);
+        display: flex;
+        align-items: center;
+        gap: 8px
+    }
+
+    .cart-items {
+        max-height: 220px;
+        overflow-y: auto;
+        margin: 8px 0
+    }
+
+    .cart-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px;
+        background: var(--bg-secondary);
+        border-radius: var(--radius-sm);
+        margin-bottom: 5px;
+        font-size: 13px
+    }
+
+    .cart-item .name {
+        flex: 1;
+        font-weight: 500
+    }
+
+    .cart-item .qty-input {
+        width: 50px;
+        text-align: center;
+        background: var(--bg-primary);
+        border: 1px solid var(--border);
+        color: var(--text-primary);
+        border-radius: 4px;
+        padding: 4px;
+        font-size: 13px;
+        font-family: var(--font)
+    }
+
+    .cart-item .remove {
+        color: var(--danger);
+        cursor: pointer;
+        font-size: 14px;
+        padding: 2px 6px;
+        border: none;
+        background: none
+    }
+
+    .cart-item .remove:hover {
+        background: rgba(248, 113, 113, 0.15);
+        border-radius: 4px
+    }
+
+    .cart-total {
+        padding: 8px 0;
+        font-size: 15px;
+        font-weight: 600;
+        display: flex;
+        justify-content: space-between
+    }
+
+    .cart-note {
+        width: 100%;
+        background: var(--bg-input);
+        border: 1px solid var(--border);
+        color: var(--text-primary);
+        border-radius: var(--radius-sm);
+        padding: 8px 10px;
+        font-size: 13px;
+        resize: none;
+        margin-bottom: 8px;
+        font-family: var(--font)
+    }
+
+    .btn-submit {
+        width: 100%;
+        padding: 12px;
+        background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+        color: #fff;
+        border: none;
+        border-radius: var(--radius-sm);
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: var(--transition);
+        font-family: var(--font)
+    }
+
+    .btn-submit:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 16px rgba(200, 149, 108, 0.4)
+    }
+
+    .btn-submit:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+        transform: none;
+        box-shadow: none
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+    <h1 style="font-size:20px;font-weight:700">📦 Xuất Nội Bộ</h1>
+    <a href="{% url 'sales_order_list' %}" style="color:var(--text-secondary);font-size:13px">📋 Lịch sử đơn hàng →</a>
+</div>
+
+{% if messages %}
+{% for msg in messages %}
+<div style="padding:8px 14px;border-radius:8px;margin-bottom:10px;font-size:13px;
+    {% if msg.tags == 'error' %}background:rgba(239,68,68,0.1);color:#ef4444;border:1px solid rgba(239,68,68,0.2)
+    {% else %}background:rgba(34,197,94,0.1);color:#22c55e;border:1px solid rgba(34,197,94,0.2){% endif %}">{{ msg }}
+</div>
+{% endfor %}
+{% endif %}
+
+<div class="sales-page">
+    <!-- ═══ LEFT: Dashboard ═══ -->
+    <div class="dash-panel">
+        <form class="month-f" method="get">
+            <span style="font-size:12px;color:var(--text-secondary)">📅</span>
+            <select name="month">
+                {% for mv in month_choices %}
+                <option value="{{ mv.value }}" {% if mv.value == filter_month %}selected{% endif %}>{{ mv.label }}
+                </option>
+                {% endfor %}
+            </select>
+            <button type="submit">Lọc</button>
+        </form>
+
+        <!-- KPI cards -->
+        <div class="mini-stat-grid">
+            <div class="mini-stat-card a-amber">
+                <div class="ms-icon">🚚</div>
+                <div class="ms-label">Tổng xuất</div>
+                <div class="ms-value">{{ total_kg_month|fmtnum:1 }} <span class="ms-unit">kg</span></div>
+            </div>
+            <div class="mini-stat-card a-blue">
+                <div class="ms-icon">📋</div>
+                <div class="ms-label">Đơn hàng</div>
+                <div class="ms-value">{{ total_orders_month }}</div>
+            </div>
+            <div class="mini-stat-card a-green">
+                <div class="ms-icon">🏷️</div>
+                <div class="ms-label">Sản phẩm</div>
+                <div class="ms-value">{{ total_items_month }}</div>
+            </div>
+        </div>
+
+        <!-- Trend chart -->
+        <div class="chart-wrap-sm">
+            <h3>📈 Xu hướng 30 ngày</h3>
+            <canvas id="trendChart"></canvas>
+        </div>
+
+        <!-- Store breakdown -->
+        <div class="store-box">
+            <h3>🏪 Theo kho (tháng)</h3>
+            <table class="store-tbl">
+                <thead>
+                    <tr>
+                        <th></th>
+                        <th>Kho</th>
+                        <th style="text-align:right">Kg</th>
+                        <th style="text-align:center">Đơn</th>
+                        <th style="text-align:right">Gần nhất</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in store_breakdown %}
+                    <tr>
+                        <td class="store-rank">{{ forloop.counter }}</td>
+                        <td>
+                            <strong>{{ s.name }}</strong>
+                            {% if max_store_kg > 0 %}<div class="store-bar"
+                                style="width:{% widthratio s.kg max_store_kg 100 %}%"></div>{% endif %}
+                        </td>
+                        <td style="text-align:right;font-weight:600">{{ s.kg|fmtnum:1 }}</td>
+                        <td style="text-align:center;color:var(--text-secondary)">{{ s.orders }}</td>
+                        <td style="text-align:right">
+                            <span style="font-weight:600">{{ s.latest_kg|fmtnum:1 }} kg</span>
+                            <span class="latest-badge">{{ s.latest_date }}</span>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" style="text-align:center;color:var(--text-secondary);padding:16px;font-size:11px">
+                            Chưa có dữ liệu</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ═══ RIGHT: POS ═══ -->
+    <form method="post" id="posForm" class="pos-panel">
+        {% csrf_token %}
+        <div class="pos-header">
+            <div style="flex:1">
+                <label>Kho nhận</label>
+                <select name="customer_id" id="selCustomer" required>
+                    <option value="">— Chọn kho —</option>
+                    {% for c in customers %}
+                    <option value="{{ c.id }}">{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label>Ngày</label>
+                <input type="date" name="order_date" value="{{ today }}" required>
+            </div>
+        </div>
+
+        <input type="text" class="search-box" id="searchProduct" placeholder="🔍 Tìm sản phẩm..."
+            oninput="filterProducts()">
+
+        <div class="stock-wrap">
+            <table class="stock-table">
+                <thead>
+                    <tr>
+                        <th>Sản phẩm</th>
+                        <th>Loại túi</th>
+                        <th style="text-align:center">Tồn kho</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="stockBody">
+                    {% for s in stock_list %}
+                    <tr data-name="{{ s.fp_name|lower }}">
+                        <td><strong>{{ s.fp_name }}</strong></td>
+                        <td><span class="badge-bag badge-{{ s.bag_type }}">{{ s.bag_label }}</span></td>
+                        <td style="text-align:center;font-weight:600">{{ s.available }}</td>
+                        <td><button type="button" class="btn-add"
+                                onclick="addToCart({{ s.fp_id }},'{{ s.fp_name|escapejs }}','{{ s.bag_type }}','{{ s.bag_label }}',{{ s.available }},{{ s.weight }})">+
+                                Thêm</button></td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" style="text-align:center;color:var(--text-secondary);padding:30px;font-size:13px">
+                            Chưa có thành phẩm đã đóng gói</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="cart-sep">
+            <div class="cart-title">🧾 Đơn hàng <span id="cartCount"
+                    style="background:var(--bg-secondary);padding:2px 8px;border-radius:8px;font-size:11px;color:var(--text-secondary)">0</span>
+            </div>
+        </div>
+        <div class="cart-items" id="cartItems">
+            <div style="text-align:center;color:var(--text-secondary);padding:20px;font-size:13px">Bấm "+ Thêm" để thêm sản
+                phẩm</div>
+        </div>
+        <textarea class="cart-note" name="note" rows="1" placeholder="Ghi chú..."></textarea>
+        <div class="cart-total">
+            <span>Tổng cộng</span>
+            <span id="cartTotal">0 kg · 0 túi</span>
+        </div>
+        <input type="hidden" name="items" id="itemsJson" value="[]">
+        <button type="submit" class="btn-submit" id="btnSubmit" disabled>📦 Tạo Đơn Hàng</button>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {
+        labels: {{ trend_labels|safe }},
+        datasets: [{
+            label: 'Kg', data: {{ trend_values|safe }},
+            borderColor: 'rgba(200,149,108,0.8)', backgroundColor: 'rgba(200,149,108,0.08)',
+            borderWidth: 2, fill: true, tension: 0.3, pointRadius: 2, pointHoverRadius: 5,
+        }]
+    },
+    options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 9 }, color: '#4a5568', maxTicksLimit: 8 } },
+            y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.06)' }, ticks: { font: { size: 9 }, color: '#4a5568' } }
+        }
+    }
+});
+
+function filterProducts() {
+    var q = document.getElementById('searchProduct').value.toLowerCase();
+    var rows = document.querySelectorAll('#stockBody tr[data-name]');
+    for (var i = 0; i < rows.length; i++) {
+        rows[i].style.display = rows[i].getAttribute('data-name').indexOf(q) >= 0 ? '' : 'none';
+    }
+}
+
+var cart = [];
+function addToCart(fpId, fpName, bagType, bagLabel, maxQty, weight) {
+    var e = cart.find(function(c) { return c.fp_id === fpId && c.bag_type === bagType; });
+    if (e) { if (e.quantity < maxQty) e.quantity++; else { alert('Tối đa!'); return; } }
+    else cart.push({ fp_id: fpId, fp_name: fpName, bag_type: bagType, bag_label: bagLabel, quantity: 1, max: maxQty, weight: weight });
+    renderCart();
+}
+function removeFromCart(i) { cart.splice(i, 1); renderCart(); }
+function updateQty(i, v) {
+    var q = parseInt(v) || 0;
+    if (q <= 0) { removeFromCart(i); return; }
+    if (q > cart[i].max) q = cart[i].max;
+    cart[i].quantity = q; renderCart();
+}
+function renderCart() {
+    var el = document.getElementById('cartItems');
+    if (!cart.length) {
+        el.innerHTML = '<div style="text-align:center;color:var(--text-secondary);padding:20px;font-size:13px">Bấm "+ Thêm" để thêm sản phẩm</div>';
+        document.getElementById('cartCount').textContent = '0';
+        document.getElementById('cartTotal').textContent = '0 kg · 0 túi';
+        document.getElementById('itemsJson').value = '[]';
+        document.getElementById('btnSubmit').disabled = true;
+        return;
+    }
+    var h = '', tkg = 0, tb = 0;
+    for (var i = 0; i < cart.length; i++) {
+        var c = cart[i], kg = (c.quantity * c.weight).toFixed(1);
+        tkg += c.quantity * c.weight; tb += c.quantity;
+        h += '<div class="cart-item"><span class="name">' + c.fp_name + '</span>' +
+            '<span class="badge-bag badge-' + c.bag_type + '">' + c.bag_label + '</span>' +
+            '<input type="number" class="qty-input" value="' + c.quantity + '" min="1" max="' + c.max + '" onchange="updateQty(' + i + ',this.value)">' +
+            '<span style="color:var(--text-secondary);font-size:11px;min-width:42px;text-align:right">' + kg + 'kg</span>' +
+            '<button type="button" class="remove" onclick="removeFromCart(' + i + ')">✕</button></div>';
+    }
+    el.innerHTML = h;
+    document.getElementById('cartCount').textContent = cart.length;
+    document.getElementById('cartTotal').textContent = tkg.toFixed(1) + ' kg · ' + tb + ' túi';
+    document.getElementById('itemsJson').value = JSON.stringify(cart);
+    document.getElementById('btnSubmit').disabled = false;
+}
+document.getElementById('posForm').addEventListener('submit', function(e) {
+    if (!document.getElementById('selCustomer').value) { e.preventDefault(); alert('Chọn kho!'); return; }
+    if (!cart.length) { e.preventDefault(); alert('Chưa có sản phẩm!'); }
+});
+</script>
+{% endblock %}

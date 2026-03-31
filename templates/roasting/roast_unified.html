@@ -1,0 +1,308 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Mẻ Rang{% endblock %}
+{% block page_title %}🔥 Mẻ Rang — Tháng {{ month_label }}{% endblock %}
+{% block page_actions %}
+<div style="display:flex;gap:8px;align-items:center">
+    <select id="monthFilter" class="form-select" style="width:auto;min-width:160px" onchange="filterMonth(this.value)">
+        {% for opt in month_options %}
+        <option value="{{ opt.value }}" {% if opt.selected %}selected{% endif %}>{{ opt.label }}</option>
+        {% endfor %}
+    </select>
+    <a href="{% url 'batch_create' %}" class="btn btn-primary">🔥 Tạo Mẻ Rang</a>
+</div>
+{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/search_filter.css' %}">
+{% endblock %}
+{% block content %}
+<!-- Monthly KPI Cards -->
+<div class="stat-grid">
+    <div class="stat-card">
+        <div class="stat-icon">🔥</div>
+        <div class="stat-label">Khối Lượng Rang Tháng</div>
+        <div class="stat-value">{{ month_output }} <span class="stat-unit">kg</span></div>
+        <div class="stat-sub">Input: {{ month_input }} kg</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon">💰</div>
+        <div class="stat-label">Quỹ Thưởng Tháng</div>
+        <div class="stat-value" style="color:#f59e0b">{{ bonus_fund }} <span class="stat-unit">đ</span></div>
+        <div class="stat-sub">{{ month_output }} kg × 4,000đ/kg</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon">📦</div>
+        <div class="stat-label">Số Mẻ Rang Tháng</div>
+        <div class="stat-value">{{ month_count }}</div>
+        <div class="stat-sub">Tháng {{ month_label }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon">📊</div>
+        <div class="stat-label">Yield Trung Bình Tháng</div>
+        <div class="stat-value">{{ month_yield }} <span class="stat-unit">%</span></div>
+        <div class="stat-sub">Tháng {{ month_label }}</div>
+    </div>
+</div>
+
+<!-- Daily Chart -->
+<div class="card" style="margin-bottom:16px;padding:16px">
+    <h3 style="margin:0 0 12px;font-size:15px;color:var(--text-primary)">📈 Biểu Đồ Rang Theo Ngày</h3>
+    <canvas id="roastChart" height="100"></canvas>
+</div>
+
+<!-- Report Tabs -->
+<div style="display:flex;gap:4px;margin-bottom:0">
+    <button class="tab-btn active" onclick="switchTab('roaster')" id="tabRoaster">👨‍🍳 Theo Nhân Viên</button>
+    <button class="tab-btn" onclick="switchTab('machine')" id="tabMachine">⚙️ Theo Máy</button>
+    <button class="tab-btn" onclick="switchTab('history')" id="tabHistory">📋 Lịch Sử</button>
+</div>
+
+<div class="card tab-content" id="panelRoaster" style="border-top-left-radius:0">
+    <div class="data-table-container">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Nhân Viên</th>
+                    <th>Mẻ Rang</th>
+                    <th>Input (kg)</th>
+                    <th>Output (kg)</th>
+                    <th>Yield TB</th>
+                </tr>
+            </thead>
+            <tbody>{% for r in report_roasters %}<tr>
+                    <td><strong>{{ r.name }}</strong></td>
+                    <td>{{ r.cnt }}</td>
+                    <td>{{ r.f_in }}</td>
+                    <td>{{ r.f_out }}</td>
+                    <td>{{ r.yield_badge|safe }}</td>
+                </tr>{% empty %}<tr>
+                    <td colspan="5" style="text-align:center;color:var(--text-secondary)">Chưa có dữ liệu</td>
+                </tr>{% endfor %}</tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card tab-content" id="panelMachine" style="display:none;border-top-left-radius:0">
+    <div class="data-table-container">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Máy Rang</th>
+                    <th>Mẻ Rang</th>
+                    <th>Input (kg)</th>
+                    <th>Output (kg)</th>
+                    <th>Yield TB</th>
+                </tr>
+            </thead>
+            <tbody>{% for m in report_machines %}<tr>
+                    <td><strong>{{ m.machine__name }}</strong></td>
+                    <td>{{ m.cnt }}</td>
+                    <td>{{ m.f_in }}</td>
+                    <td>{{ m.f_out }}</td>
+                    <td>{{ m.yield_badge|safe }}</td>
+                </tr>{% empty %}<tr>
+                    <td colspan="5" style="text-align:center;color:var(--text-secondary)">Chưa có dữ liệu</td>
+                </tr>{% endfor %}</tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card tab-content" id="panelHistory" style="display:none;border-top-left-radius:0">
+    {% include 'roasting/_search_filter_bar.html' with search_placeholder='🔍 Tìm tên cà, mã batch, máy rang...' table_id='historyTable' %}
+    <div class="data-table-container">
+        <table class="data-table" id="historyTable">
+            <thead>
+                <tr>
+                    <th>Ngày Rang</th>
+                    <th>Máy Rang</th>
+                    <th>Cà Đầu Vào (Green)</th>
+                    <th>SL Vào</th>
+                    <th>Cà Đầu Ra (Roasted)</th>
+                    <th>SL Ra</th>
+                    <th>Yield</th>
+                    <th>Profile</th>
+                    <th style="text-align:center">Hành Động</th>
+                </tr>
+            </thead>
+            <tbody>{% for b in history %}<tr
+                    data-searchable="{{ b.code }} {{ b.green }} {{ b.roasted }} {{ b.machine }} {{ b.profile }}"
+                    data-date="{{ b.date_iso }}">
+                    <td><strong>{{ b.date }}</strong>
+                        <div class="cell-sub">{{ b.code }}</div>
+                    </td>
+                    <td>{{ b.machine }}</td>
+                    <td><span style="color:#8B7355">🌿</span> {{ b.green }}</td>
+                    <td><strong>{{ b.f_in }} kg</strong></td>
+                    <td><span style="color:var(--success)">☕</span> {{ b.roasted }}</td>
+                    <td><strong>{{ b.f_out }} kg</strong></td>
+                    <td>{{ b.yield_badge|safe }}</td>
+                    <td>{{ b.profile }}</td>
+                    <td style="text-align:center">
+                        <div class="action-btns">
+                            <button class="btn-action btn-qr" onclick="printQR('{{ b.code }}','{{ b.trace_url }}')">🖨️
+                                In QR</button>
+                            <form method="post" action="{% url 'batch_delete' b.id %}"
+                                style="display:inline-flex;margin:0" id="delBatch{{ b.id }}">
+                                {% csrf_token %}
+                                <button type="button" class="btn-action btn-del"
+                                    onclick="confirmDel('delBatch{{ b.id }}','Xoá mẻ {{ b.code }}? Sẽ hoàn trả nhân xanh về tồn kho.')">🗑️
+                                    Xoá</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>{% empty %}<tr data-searchable="">
+                    <td colspan="9" style="text-align:center;color:var(--text-secondary)">Chưa có mẻ rang nào</td>
+                </tr>{% endfor %}</tbody>
+        </table>
+    </div>
+</div>
+
+<style>
+    .tab-btn {
+        padding: 10px 20px;
+        background: var(--bg-secondary);
+        border: 1px solid var(--border);
+        border-bottom: none;
+        border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+        color: var(--text-secondary);
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        transition: all 0.2s
+    }
+
+    .tab-btn:hover {
+        background: var(--bg-tertiary)
+    }
+
+    .tab-btn.active {
+        background: var(--bg-primary);
+        color: var(--text-primary);
+        border-color: var(--border)
+    }
+
+    .stat-sub {
+        margin-top: 4px;
+        font-size: 11px;
+        color: var(--text-secondary)
+    }
+
+    .cell-sub {
+        font-size: 11px;
+        color: var(--text-secondary);
+        margin-top: 2px
+    }
+
+    .action-btns {
+        display: flex;
+        gap: 4px;
+        justify-content: center;
+        flex-wrap: wrap
+    }
+
+    .btn-action {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        padding: 5px 10px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 500;
+        cursor: pointer;
+        border: 1px solid var(--border);
+        text-decoration: none;
+        transition: all .2s;
+        font-family: inherit;
+        white-space: nowrap
+    }
+
+    .btn-trace {
+        background: rgba(96, 165, 250, .15);
+        color: #60a5fa;
+        border-color: rgba(96, 165, 250, .3)
+    }
+
+    .btn-trace:hover {
+        background: rgba(96, 165, 250, .25)
+    }
+
+    .btn-qr {
+        background: rgba(134, 239, 172, .12);
+        color: #86efac;
+        border-color: rgba(134, 239, 172, .25)
+    }
+
+    .btn-qr:hover {
+        background: rgba(134, 239, 172, .22)
+    }
+
+    .btn-del {
+        background: transparent !important;
+        border-color: transparent !important;
+        color: var(--text-secondary);
+        opacity: 0.45;
+        font-size: 10px
+    }
+
+    .btn-del:hover {
+        opacity: 1;
+        color: #ef4444 !important
+    }
+</style>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/search_filter.js' %}"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+    function filterMonth(val) { window.location.href = '?month=' + val; }
+    function switchTab(tab) {
+        var p = document.querySelectorAll('.tab-content');
+        var b = document.querySelectorAll('.tab-btn');
+        for (var i = 0; i < p.length; i++)p[i].style.display = 'none';
+        for (var i = 0; i < b.length; i++)b[i].classList.remove('active');
+        var c = tab.charAt(0).toUpperCase() + tab.slice(1);
+        document.getElementById('panel' + c).style.display = 'block';
+        document.getElementById('tab' + c).classList.add('active');
+    }
+    function printQR(code, url) {
+        var fullUrl = window.location.origin + url;
+        var w = window.open('', '_blank', 'width=400,height=500');
+        w.document.write('<html><head><title>QR - ' + code + '</title>');
+        w.document.write('<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"><\/script>');
+        w.document.write('</head><body style="text-align:center;font-family:sans-serif;padding:20px">');
+        w.document.write('<h2>' + code + '</h2><div id="qr"></div>');
+        w.document.write('<p style="margin-top:12px;font-size:12px;color:#666">' + fullUrl + '</p>');
+        w.document.write('<button onclick="window.print()" style="margin-top:16px;padding:10px 24px;font-size:14px;cursor:pointer;border:1px solid #ccc;border-radius:6px;background:#f5f5f5">🖨️ In</button>');
+        w.document.write('<script>var qr=qrcode(0,"M");qr.addData("' + fullUrl + '");qr.make();document.getElementById("qr").innerHTML=qr.createSvgTag(6,0);<\/script>');
+        w.document.write('</body></html>'); w.document.close();
+    }
+    // Chart
+    var ctx = document.getElementById('roastChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: {{ chart_labels| safe }},
+        datasets: [
+        { label: 'Sản lượng (kg)', data: {{ chart_output| safe }}, backgroundColor: 'rgba(59,130,246,0.6)', borderColor: 'rgba(59,130,246,1)', borderWidth: 1, borderRadius: 4, yAxisID: 'y', order: 2},
+        { label: 'Yield (%)', data: {{ chart_yield| safe }}, type: 'line', borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.1)', borderWidth: 2, pointRadius: 3, pointBackgroundColor: '#f59e0b', tension: 0.3, yAxisID: 'y1', order: 1}
+    ]
+},
+        options: {
+        responsive: true,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { labels: { color: '#94a3b8', font: { size: 12 } } } },
+        scales: {
+            x: { ticks: { color: '#64748b', font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.1)' } },
+            y: { position: 'left', title: { display: true, text: 'kg', color: '#94a3b8' }, ticks: { color: '#64748b' }, grid: { color: 'rgba(148,163,184,0.1)' } },
+            y1: { position: 'right', title: { display: true, text: '%', color: '#94a3b8' }, ticks: { color: '#f59e0b' }, grid: { drawOnChartArea: false }, min: 0, max: 100 }
+        }
+    }
+});
+    function confirmDel(fid, msg) {
+        setTimeout(function () {
+            if (confirm(msg)) document.getElementById(fid).submit();
+        }, 50);
+    }
+</script>
+{% endblock %}

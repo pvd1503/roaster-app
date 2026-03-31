@@ -1,0 +1,526 @@
+{% extends 'base.html' %}
+{% block title %}Danh Mục Sản Phẩm{% endblock %}
+{% block page_title %}📋 Danh Mục Sản Phẩm{% endblock %}
+
+{% block page_actions %}
+<form method="post" action="{% url 'product_auto_import' %}" style="display:inline"
+    onsubmit="return confirm('Quét tất cả đơn PO và tự tạo sản phẩm + biến thể?')">
+    {% csrf_token %}
+    <button type="submit" style="background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);
+        padding:8px 16px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;font-family:var(--font);
+        margin-right:6px">⚡ Import từ PO</button>
+</form>
+<button type="button" onclick="document.getElementById('addModal').style.display='flex'" style="background:linear-gradient(135deg,var(--accent-primary),var(--accent-secondary));
+    color:#fff;border:none;padding:8px 16px;border-radius:8px;font-size:13px;font-weight:600;
+    cursor:pointer;font-family:var(--font)">+ Thêm sản phẩm</button>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .catalog-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+        gap: 14px
+    }
+
+    .product-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 18px;
+        transition: var(--transition)
+    }
+
+    .product-card:hover {
+        border-color: var(--accent-primary);
+        transform: translateY(-2px);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08)
+    }
+
+    .pc-header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 12px
+    }
+
+    .pc-code {
+        font-size: 11px;
+        color: var(--text-secondary);
+        background: var(--bg-secondary);
+        padding: 2px 8px;
+        border-radius: 4px
+    }
+
+    .pc-name {
+        font-size: 15px;
+        font-weight: 600;
+        flex: 1
+    }
+
+    .pc-type {
+        font-size: 11px;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-weight: 600
+    }
+
+    .pc-type.blend {
+        background: rgba(139, 92, 246, 0.15);
+        color: #8b5cf6
+    }
+
+    .pc-type.single {
+        background: rgba(34, 197, 94, 0.15);
+        color: #22c55e
+    }
+
+    .badge-seasonal {
+        font-size: 10px;
+        background: rgba(245, 158, 11, 0.15);
+        color: #f59e0b;
+        padding: 2px 6px;
+        border-radius: 3px;
+        font-weight: 600
+    }
+
+    .badge-inactive {
+        font-size: 10px;
+        background: rgba(239, 68, 68, 0.15);
+        color: #ef4444;
+        padding: 2px 6px;
+        border-radius: 3px;
+        font-weight: 600
+    }
+
+    .variants-list {
+        margin-top: 10px
+    }
+
+    .variant-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        background: var(--bg-secondary);
+        border-radius: 6px;
+        margin-bottom: 4px;
+        font-size: 12px
+    }
+
+    .variant-row .bag {
+        font-weight: 600;
+        min-width: 60px
+    }
+
+    .variant-row .scm {
+        color: var(--text-secondary);
+        flex: 1;
+        font-size: 11px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap
+    }
+
+    .variant-row .gtin {
+        color: var(--accent-primary);
+        font-family: monospace;
+        font-size: 11px
+    }
+
+    .no-variants {
+        color: var(--text-secondary);
+        font-size: 12px;
+        font-style: italic;
+        padding: 8px 0
+    }
+
+    .pc-actions {
+        display: flex;
+        gap: 6px;
+        margin-top: 12px
+    }
+
+    .btn-sm {
+        padding: 5px 12px;
+        border-radius: 5px;
+        border: 1px solid var(--border);
+        background: var(--bg-secondary);
+        color: var(--text-primary);
+        font-size: 12px;
+        cursor: pointer;
+        font-family: var(--font);
+        transition: var(--transition)
+    }
+
+    .btn-sm:hover {
+        border-color: var(--accent-primary);
+        color: var(--accent-primary)
+    }
+
+    .btn-sm.danger:hover {
+        border-color: #ef4444;
+        color: #ef4444
+    }
+
+    /* Modal */
+    .modal-overlay {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 1000;
+        align-items: center;
+        justify-content: center
+    }
+
+    .modal-box {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 24px;
+        width: 500px;
+        max-width: 95vw;
+        max-height: 90vh;
+        overflow-y: auto
+    }
+
+    .modal-title {
+        font-size: 16px;
+        font-weight: 600;
+        margin-bottom: 16px
+    }
+
+    .form-group {
+        margin-bottom: 12px
+    }
+
+    .form-group label {
+        display: block;
+        font-size: 12px;
+        color: var(--text-secondary);
+        margin-bottom: 4px
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+        width: 100%;
+        padding: 8px 12px;
+        background: var(--bg-input);
+        border: 1px solid var(--border);
+        color: var(--text-primary);
+        border-radius: 6px;
+        font-size: 13px;
+        font-family: var(--font);
+        box-sizing: border-box
+    }
+
+    .form-group textarea {
+        resize: vertical;
+        min-height: 60px
+    }
+
+    .form-row {
+        display: flex;
+        gap: 10px
+    }
+
+    .form-row .form-group {
+        flex: 1
+    }
+
+    .form-check {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px
+    }
+
+    .form-check input[type="checkbox"] {
+        width: auto
+    }
+
+    .btn-submit {
+        padding: 9px 20px;
+        background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        font-family: var(--font)
+    }
+
+    .btn-cancel {
+        padding: 9px 20px;
+        background: var(--bg-secondary);
+        color: var(--text-primary);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-size: 13px;
+        cursor: pointer;
+        font-family: var(--font)
+    }
+
+    .modal-footer {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+        margin-top: 16px
+    }
+
+    /* Variant inline form */
+    .variant-add {
+        display: flex;
+        gap: 6px;
+        margin-top: 6px;
+        align-items: center
+    }
+
+    .variant-add input,
+    .variant-add select {
+        padding: 5px 8px;
+        background: var(--bg-input);
+        border: 1px solid var(--border);
+        color: var(--text-primary);
+        border-radius: 5px;
+        font-size: 12px;
+        font-family: var(--font)
+    }
+
+    .variant-add select {
+        max-width: 100px
+    }
+
+    .variant-add .btn-add-v {
+        padding: 5px 10px;
+        background: rgba(34, 197, 94, 0.15);
+        color: #22c55e;
+        border: none;
+        border-radius: 5px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        font-family: var(--font)
+    }
+
+    /* Stats bar */
+    .stats-bar {
+        display: flex;
+        gap: 12px;
+        margin-bottom: 16px;
+        flex-wrap: wrap
+    }
+
+    .stat-chip {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px 16px;
+        font-size: 13px;
+        display: flex;
+        align-items: center;
+        gap: 8px
+    }
+
+    .stat-chip strong {
+        font-size: 18px;
+        font-weight: 700
+    }
+
+    /* Search */
+    .search-bar {
+        width: 100%;
+        padding: 10px 14px;
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        color: var(--text-primary);
+        border-radius: 8px;
+        font-size: 13px;
+        font-family: var(--font);
+        margin-bottom: 16px
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Stats -->
+<div class="stats-bar">
+    <div class="stat-chip">📦 <strong>{{ total_products }}</strong> sản phẩm</div>
+    <div class="stat-chip">🔗 <strong>{{ total_variants }}</strong> biến thể (SKU)</div>
+    <div class="stat-chip" style="border-left:3px solid #8b5cf6">🧪 <strong>{{ blend_count }}</strong> Blend</div>
+    <div class="stat-chip" style="border-left:3px solid #22c55e">🌱 <strong>{{ single_count }}</strong> Single Origin
+    </div>
+</div>
+
+<!-- Search -->
+<input type="text" class="search-bar" id="searchInput" placeholder="🔍 Tìm sản phẩm..." oninput="filterCards()">
+
+<!-- Product grid -->
+<div class="catalog-grid" id="catalogGrid">
+    {% for p in products %}
+    <div class="product-card" data-name="{{ p.name|lower }}">
+        <div class="pc-header">
+            <span class="pc-code">{{ p.code }}</span>
+            <span class="pc-name">{{ p.name }}</span>
+            <span class="pc-type {{ p.product_type }}">{{ p.get_product_type_display }}</span>
+        </div>
+        {% if p.is_seasonal %}<span class="badge-seasonal">🍂 Seasonal</span>{% endif %}
+        {% if not p.is_active %}<span class="badge-inactive">Ngưng bán</span>{% endif %}
+        {% if p.description %}<div style="font-size:12px;color:var(--text-secondary);margin-top:6px">{{ p.description }}
+        </div>{% endif %}
+
+        <div class="variants-list">
+            {% for v in p.variants.all %}
+            <div class="variant-row">
+                <span class="bag">{{ v.get_bag_type_display }}</span>
+                <span class="scm">{% if v.scm_item_code %}SCM: {{ v.scm_item_code }}{% else %}—{% endif %}</span>
+                <span class="gtin">{% if v.gtin %}{{ v.gtin }}{% endif %}</span>
+            </div>
+            {% empty %}
+            <div class="no-variants">Chưa có biến thể</div>
+            {% endfor %}
+        </div>
+
+        <!-- Add variant inline -->
+        <form method="post" action="{% url 'product_add_variant' p.pk %}" class="variant-add">
+            {% csrf_token %}
+            <select name="bag_type" required>
+                <option value="">Quy cách</option>
+                <option value="5kg">Túi 5kg</option>
+                <option value="1kg">Túi 1kg</option>
+                <option value="200g">Túi 200g</option>
+                <option value="125g">Túi 125g</option>
+                <option value="dripbag">Dripbag</option>
+            </select>
+            <input name="scm_item_code" placeholder="Mã SCM" style="width:100px">
+            <input name="gtin" placeholder="GTIN" style="width:100px">
+            <button type="submit" class="btn-add-v">+ Thêm</button>
+        </form>
+
+        <div class="pc-actions">
+            <button type="button" class="btn-sm"
+                onclick="openEditModal({{ p.pk }}, '{{ p.name|escapejs }}', '{{ p.product_type }}', {{ p.is_seasonal|yesno:'true,false' }}, {{ p.is_active|yesno:'true,false' }}, '{{ p.description|escapejs }}')">✏️
+                Sửa</button>
+            <form method="post" action="{% url 'product_delete' p.pk %}" style="display:inline"
+                onsubmit="return confirm('Xoá sản phẩm {{ p.name|escapejs }}?')">
+                {% csrf_token %}
+                <button type="submit" class="btn-sm danger">🗑️ Xoá</button>
+            </form>
+        </div>
+    </div>
+    {% empty %}
+    <div style="text-align:center;color:var(--text-secondary);padding:40px;grid-column:1/-1">
+        Chưa có sản phẩm nào. Bấm <strong>"+ Thêm sản phẩm"</strong> để bắt đầu.
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Add Product Modal -->
+<div class="modal-overlay" id="addModal" onclick="if(event.target===this)this.style.display='none'">
+    <div class="modal-box">
+        <div class="modal-title">➕ Thêm sản phẩm mới</div>
+        <form method="post" action="{% url 'product_create' %}">
+            {% csrf_token %}
+            <div class="form-group">
+                <label>Tên sản phẩm *</label>
+                <input name="name" required placeholder="VD: Blend Milk Base, Brazil Vinhal...">
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Loại *</label>
+                    <select name="product_type" required>
+                        <option value="blend">Blend</option>
+                        <option value="single">Single Origin</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>&nbsp;</label>
+                    <div style="display:flex;gap:16px;padding-top:4px">
+                        <label class="form-check"><input type="checkbox" name="is_seasonal"> Seasonal</label>
+                        <label class="form-check"><input type="checkbox" name="is_active" checked> Đang bán</label>
+                    </div>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Mô tả</label>
+                <textarea name="description" placeholder="Mô tả thêm (tuỳ chọn)"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-cancel"
+                    onclick="document.getElementById('addModal').style.display='none'">Huỷ</button>
+                <button type="submit" class="btn-submit">Tạo sản phẩm</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Product Modal -->
+<div class="modal-overlay" id="editModal" onclick="if(event.target===this)this.style.display='none'">
+    <div class="modal-box">
+        <div class="modal-title">✏️ Sửa sản phẩm</div>
+        <form method="post" id="editForm">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="edit">
+            <div class="form-group">
+                <label>Tên sản phẩm *</label>
+                <input name="name" id="editName" required>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Loại *</label>
+                    <select name="product_type" id="editType" required>
+                        <option value="blend">Blend</option>
+                        <option value="single">Single Origin</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>&nbsp;</label>
+                    <div style="display:flex;gap:16px;padding-top:4px">
+                        <label class="form-check"><input type="checkbox" name="is_seasonal" id="editSeasonal">
+                            Seasonal</label>
+                        <label class="form-check"><input type="checkbox" name="is_active" id="editActive"> Đang
+                            bán</label>
+                    </div>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Mô tả</label>
+                <textarea name="description" id="editDesc"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-cancel"
+                    onclick="document.getElementById('editModal').style.display='none'">Huỷ</button>
+                <button type="submit" class="btn-submit">Lưu</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function filterCards() {
+        var q = document.getElementById('searchInput').value.toLowerCase();
+        var cards = document.querySelectorAll('.product-card');
+        for (var i = 0; i < cards.length; i++) {
+            cards[i].style.display = cards[i].getAttribute('data-name').indexOf(q) >= 0 ? '' : 'none';
+        }
+    }
+
+    function openEditModal(pk, name, type, seasonal, active, desc) {
+        document.getElementById('editForm').action = '/products/' + pk + '/edit/';
+        document.getElementById('editName').value = name;
+        document.getElementById('editType').value = type;
+        document.getElementById('editSeasonal').checked = seasonal;
+        document.getElementById('editActive').checked = active;
+        document.getElementById('editDesc').value = desc;
+        document.getElementById('editModal').style.display = 'flex';
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+{% block title %}Nhập Hàng{% endblock %}
+
+{% block extra_css %}
+<style>
+    .receipt-header {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 16px;
+        margin-bottom: 24px
+    }
+
+    .receipt-header .field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px
+    }
+
+    .receipt-header label {
+        font-size: .85rem;
+        color: var(--text-secondary);
+        font-weight: 600
+    }
+
+    .receipt-header input,
+    .receipt-header textarea {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px 14px;
+        color: var(--text-primary);
+        font-size: .95rem
+    }
+
+    .items-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        margin-top: 16px
+    }
+
+    .items-table th {
+        background: rgba(255, 255, 255, .05);
+        padding: 10px 12px;
+        text-align: left;
+        font-size: .8rem;
+        text-transform: uppercase;
+        letter-spacing: .5px;
+        color: var(--text-secondary);
+        border-bottom: 1px solid var(--border)
+    }
+
+    .items-table td {
+        padding: 8px 12px;
+        border-bottom: 1px solid rgba(255, 255, 255, .05)
+    }
+
+    .items-table select,
+    .items-table input {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 8px 10px;
+        color: var(--text-primary);
+        font-size: .9rem;
+        width: 100%
+    }
+
+    .items-table select {
+        min-width: 250px
+    }
+
+    .btn-add-row {
+        background: rgba(56, 189, 248, .15);
+        color: #38bdf8;
+        border: 1px dashed rgba(56, 189, 248, .3);
+        padding: 10px 20px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: .9rem;
+        margin-top: 12px;
+        transition: all .2s
+    }
+
+    .btn-add-row:hover {
+        background: rgba(56, 189, 248, .25)
+    }
+
+    .btn-remove {
+        background: rgba(239, 68, 68, .15);
+        color: #ef4444;
+        border: none;
+        border-radius: 6px;
+        padding: 6px 12px;
+        cursor: pointer;
+        font-size: .85rem
+    }
+
+    .btn-remove:hover {
+        background: rgba(239, 68, 68, .3)
+    }
+
+    .btn-submit {
+        background: linear-gradient(135deg, #10b981, #059669);
+        color: #fff;
+        border: none;
+        padding: 12px 32px;
+        border-radius: 10px;
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+        margin-top: 20px;
+        transition: all .2s
+    }
+
+    .btn-submit:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 15px rgba(16, 185, 129, .3)
+    }
+
+    .category-filter {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 16px;
+        flex-wrap: wrap
+    }
+
+    .cat-btn {
+        padding: 6px 14px;
+        border-radius: 20px;
+        border: 1px solid var(--border);
+        background: transparent;
+        color: var(--text-secondary);
+        cursor: pointer;
+        font-size: .8rem;
+        transition: all .2s
+    }
+
+    .cat-btn.active,
+    .cat-btn:hover {
+        background: rgba(56, 189, 248, .15);
+        color: #38bdf8;
+        border-color: rgba(56, 189, 248, .3)
+    }
+
+    .stock-badge {
+        font-size: .75rem;
+        color: var(--text-secondary);
+        display: block;
+        margin-top: 2px
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
+    <h1 style="font-size:1.5rem;font-weight:700">📥 Nhập Hàng</h1>
+    <a href="{% url 'goods_receipt_list' %}" class="btn-submit"
+        style="background:rgba(255,255,255,.1);font-size:.85rem;padding:8px 16px;text-decoration:none">📋 Danh sách
+        phiếu nhập</a>
+</div>
+
+<form method="post" id="receiptForm">
+    {% csrf_token %}
+
+    <div class="receipt-header">
+        <div class="field">
+            <label>Ngày nhập</label>
+            <input type="date" name="receipt_date" value="{{ today }}" required>
+        </div>
+        <div class="field">
+            <label>Nhà cung cấp</label>
+            <input type="text" name="supplier" placeholder="Tên NCC...">
+        </div>
+        <div class="field">
+            <label>Ghi chú</label>
+            <input type="text" name="note" placeholder="Ghi chú...">
+        </div>
+    </div>
+
+    <!-- Category filter -->
+    <div class="category-filter">
+        <button type="button" class="cat-btn active" data-cat="">Tất cả</button>
+        {% for cat in categories %}
+        <button type="button" class="cat-btn" data-cat="{{ cat }}">{{ cat }}</button>
+        {% endfor %}
+    </div>
+
+    <table class="items-table" id="itemsTable">
+        <thead>
+            <tr>
+                <th style="width:35%">Hàng hoá</th>
+                <th style="width:15%">Số lượng</th>
+                <th style="width:10%">ĐVT</th>
+                <th style="width:15%">Đơn giá (đ)</th>
+                <th style="width:15%">Thành tiền</th>
+                <th style="width:10%"></th>
+            </tr>
+        </thead>
+        <tbody id="itemRows">
+            <tr class="item-row">
+                <td>
+                    <select name="item_id" class="item-select" onchange="onItemSelect(this)">
+                        <option value="">-- Chọn hàng --</option>
+                        {% for it in items %}
+                        <option value="{{ it.id }}" data-unit="{{ it.unit_name }}" data-cat="{{ it.category_name }}"
+                            data-stock="{{ it.current_stock }}">{{ it.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <span class="stock-badge"></span>
+                </td>
+                <td><input type="number" name="quantity" step="0.01" min="0" placeholder="0"
+                        oninput="calcSubtotal(this)"></td>
+                <td class="unit-cell" style="color:var(--text-secondary)">—</td>
+                <td><input type="number" name="unit_price" step="1" min="0" placeholder="0"
+                        oninput="calcSubtotal(this)"></td>
+                <td class="subtotal-cell" style="font-weight:600;color:#10b981">0</td>
+                <td><button type="button" class="btn-remove" onclick="removeRow(this)">✕</button></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <button type="button" class="btn-add-row" onclick="addRow()">+ Thêm hàng</button>
+
+    <div style="display:flex;justify-content:flex-end;margin-top:24px">
+        <button type="submit" class="btn-submit">💾 Lưu Phiếu Nhập</button>
+    </div>
+</form>
+
+<script>
+    const rowTemplate = document.querySelector('.item-row').cloneNode(true);
+
+    function addRow() {
+        const clone = rowTemplate.cloneNode(true);
+        clone.querySelectorAll('input').forEach(i => i.value = '');
+        clone.querySelector('.item-select').value = '';
+        clone.querySelector('.unit-cell').textContent = '—';
+        clone.querySelector('.subtotal-cell').textContent = '0';
+        clone.querySelector('.stock-badge').textContent = '';
+        document.getElementById('itemRows').appendChild(clone);
+        applyFilter();
+    }
+
+    function removeRow(btn) {
+        const rows = document.querySelectorAll('.item-row');
+        if (rows.length > 1) btn.closest('tr').remove();
+    }
+
+    function onItemSelect(sel) {
+        const row = sel.closest('tr');
+        const opt = sel.options[sel.selectedIndex];
+        row.querySelector('.unit-cell').textContent = opt.dataset.unit || '—';
+        const stock = parseFloat(opt.dataset.stock || 0);
+        row.querySelector('.stock-badge').textContent = stock > 0 ? `Tồn: ${stock.toLocaleString()}` : '';
+    }
+
+    function calcSubtotal(input) {
+        const row = input.closest('tr');
+        const qty = parseFloat(row.querySelector('[name=quantity]').value) || 0;
+        const price = parseFloat(row.querySelector('[name=unit_price]').value) || 0;
+        row.querySelector('.subtotal-cell').textContent = (qty * price).toLocaleString('vi-VN');
+    }
+
+    // Category filter
+    let activeCategory = '';
+    document.querySelectorAll('.cat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            activeCategory = btn.dataset.cat;
+            applyFilter();
+        });
+    });
+
+    function applyFilter() {
+        document.querySelectorAll('.item-select option').forEach(opt => {
+            if (!opt.value) return;
+            const cat = opt.dataset.cat || '';
+            opt.style.display = (!activeCategory || cat === activeCategory) ? '' : 'none';
+        });
+    }
+</script>
+{% endblock %}

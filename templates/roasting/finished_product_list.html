@@ -1,0 +1,1017 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Kho Thành Phẩm{% endblock %}
+{% block page_title %} Kho Thành Phẩm{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/search_filter.css' %}">
+{% endblock %}
+{% block content %}
+
+<!-- Flash messages -->
+{% if messages %}
+<div style="margin-bottom:16px">
+    {% for msg in messages %}
+    <div
+        style="padding:10px 16px;border-radius:var(--radius-sm);margin-bottom:8px;
+{% if msg.tags == 'success' %}background:rgba(16,185,129,0.15);color:#10b981;border:1px solid rgba(16,185,129,0.3){% endif %}
+{% if msg.tags == 'error' %}background:rgba(239,68,68,0.15);color:#ef4444;border:1px solid rgba(239,68,68,0.3){% endif %}">
+        {{ msg }}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- ═══════ INFOGRAPHIC BOXES ═══════ -->
+<div class="info-grid" style="grid-template-columns:1fr">
+
+    <!-- Main Box: Đã Đóng Gói (focus) -->
+    <div class="info-box">
+        <div class="info-box-header green">
+            <span class="info-box-icon" style="font-size:28px"></span>
+            <div style="flex:1">
+                <div class="info-box-title">Đã Đóng Gói — Sẵn Sàng Xuất</div>
+                <div class="info-box-total" style="font-size:28px">{{ total_packaged }} kg</div>
+            </div>
+        </div>
+        <div class="info-box-body">
+            {% if packaged_items %}
+            <table class="info-table">
+                <thead>
+                    <tr>
+                        <th>Mã SKU</th>
+                        <th>Loại túi</th>
+                        <th style="text-align:right">Số túi</th>
+                        <th style="text-align:right">Tổng kg</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in packaged_items %}
+                    <tr>
+                        <td><strong>{{ item.sku }}</strong></td>
+                        <td>{{ item.bag_label }}</td>
+                        <td style="text-align:right">{{ item.qty }}</td>
+                        <td style="text-align:right;font-weight:600;color:#10b981">{{ item.kg }} kg</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <div class="info-empty">Chưa có thành phẩm đóng gói</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Sub boxes row -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <!-- Bán Thành Phẩm -->
+        <div class="info-box">
+            <div class="info-box-header amber">
+                <span class="info-box-icon"></span>
+                <div>
+                    <div class="info-box-title">Bán Thành Phẩm - Chưa Đóng Gói</div>
+                    <div class="info-box-total">{{ total_unpackaged }} kg</div>
+                </div>
+            </div>
+            <div class="info-box-body">
+                {% if unpackaged_items %}
+                <table class="info-table">
+                    <thead>
+                        <tr>
+                            <th>Tên Cà Bán Thành Phẩm</th>
+                            <th>Loại</th>
+                            <th style="text-align:right">Sản lượng</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in unpackaged_items %}
+                        <tr>
+                            <td><strong>{{ item.name }}</strong></td>
+                            <td>{% if item.blend_type == 'single' %}<span class="badge badge-single">Single</span>{% else %}<span class="badge badge-blend">Blend</span>{% endif %}</td>
+                            <td style="text-align:right;font-weight:600;color:#f59e0b">{{ item.kg }} kg</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div class="info-empty">Tất cả đã đóng gói </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Tổng Quan -->
+        <div class="info-box">
+            <div class="info-box-header" style="border-color:#6366f1">
+                <span class="info-box-icon"></span>
+                <div>
+                    <div class="info-box-title">Tổng Quan</div>
+                    <div class="info-box-total">{{ total_products }} sản phẩm</div>
+                </div>
+            </div>
+            <div class="info-box-body" style="padding:16px">
+                <div
+                    style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+                    <span style="color:var(--text-secondary)">Đã đóng gói</span>
+                    <strong style="color:#10b981">{{ total_packaged }} kg</strong>
+                </div>
+                <div
+                    style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+                    <span style="color:var(--text-secondary)">Chưa đóng gói</span>
+                    <strong style="color:#f59e0b">{{ total_unpackaged }} kg</strong>
+                </div>
+                <div style="display:flex;justify-content:space-between;padding:8px 0">
+                    <span style="color:var(--text-secondary)">Tổng thành phẩm</span>
+                    <strong style="color:var(--text-primary)">{{ total_packaged|add:total_unpackaged }} kg</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- ═══════ TABS ═══════ -->
+<div class="fp-tabs">
+    <button class="fp-tab active" onclick="fpTab('blend')" id="tabBlend">Blend / Tạo SP</button>
+    <button class="fp-tab" onclick="fpTab('pack')" id="tabPack"> Đóng Gói</button>
+    <button class="fp-tab" onclick="fpTab('inv')" id="tabInv"> Tồn Kho TP</button>
+</div>
+
+<!-- TAB 1: Blend / Create -->
+<div class="card fp-panel" id="panelBlend" style="border-top-left-radius:0;padding:20px">
+    <h3 style="margin:0 0 16px;font-size:15px;color:var(--text-primary)">Tạo Thành Phẩm Mới</h3>
+
+    <div class="blend-type-selector" style="display:flex;gap:12px;margin-bottom:20px">
+        <button type="button" class="blend-type-btn active" id="btnSingle" onclick="setBlendType('single')">
+            <span style="font-size:20px"></span><span>Single Origin</span>
+            <span style="font-size:11px;color:var(--text-secondary)">Không blend</span>
+        </button>
+        <button type="button" class="blend-type-btn" id="btnBlend" onclick="setBlendType('blend')">
+            <span style="font-size:20px"></span><span>Blend</span>
+            <span style="font-size:11px;color:var(--text-secondary)">Phối trộn 2+ batch</span>
+        </button>
+    </div>
+
+    <!-- Single Origin Form -->
+    <form method="post" action="{% url 'finished_product_create' %}" id="formSingle">
+        {% csrf_token %}
+        <input type="hidden" name="blend_type" value="single">
+        <div class="form-grid">
+            <div class="form-group">
+                <label> Chọn Mẻ Rang *</label>
+                <select name="single_batch" class="form-select" required id="singleBatchSelect"
+                    onchange="autoFillSingle()">
+                    <option value="">-- Chọn --</option>
+                    {% for b in roasted_batches %}
+                    <option value="{{ b.id }}" data-name="{{ b.label }}" data-kg="{{ b.kg }}">
+                        {{ b.label }} — {{ b.kg }}kg
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Tên sản phẩm mới *</label>
+                <input type="text" name="product_name" class="form-input" required id="singleName"
+                    placeholder="VD: Peru Amazonas Geisha Natural">
+            </div>
+            <div class="form-group">
+                <label>Số kg *</label>
+                <input type="number" name="total_kg" class="form-input" required step="0.01" min="0.01" id="singleKg"
+                    oninput="validateSingle()">
+                <div id="singleMaxInfo" style="margin-top:4px;font-size:12px;color:var(--text-secondary)"></div>
+                <div id="singleWarning" style="font-size:12px;color:#ef4444;display:none"></div>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="margin-top:12px" id="singleSubmitBtn">Tạo Thành
+            Phẩm</button>
+    </form>
+
+    <!-- Blend Form -->
+    <form method="post" action="{% url 'finished_product_create' %}" id="formBlend" style="display:none">
+        {% csrf_token %}
+        <input type="hidden" name="blend_type" value="blend">
+        <div class="form-group" style="margin-bottom:16px">
+            <label>Tên sản phẩm blend *</label>
+            <input type="text" name="product_name" class="form-input" required placeholder="VD: House Blend Signature">
+        </div>
+
+        <!-- Lock mode toggle -->
+        <div class="blend-lock-toggle" style="display:flex;gap:8px;margin-bottom:12px">
+            <button type="button" class="blend-lock-btn active" id="lockPctBtn" onclick="setLockMode('pct')">
+                Khoá Tỷ Lệ %
+            </button>
+            <button type="button" class="blend-lock-btn" id="lockKgBtn" onclick="setLockMode('kg')">
+                Khoá Số Kg
+            </button>
+        </div>
+        <div id="lockModeHint" style="font-size:11px;color:var(--text-secondary);margin-bottom:12px">
+            Nhập tỷ lệ % + tổng kg → tự tính kg mỗi thành phần
+        </div>
+
+        <!-- Header row -->
+        <div class="blend-header"
+            style="display:flex;gap:8px;padding:0 0 6px;font-size:11px;color:var(--text-secondary);text-transform:uppercase;font-weight:600">
+            <span style="flex:1">Mẻ Rang</span>
+            <span style="width:70px;text-align:center">Tỷ Lệ</span>
+            <span style="width:100px;text-align:center">Kg</span>
+            <span style="width:80px;text-align:center">Tồn Kho</span>
+        </div>
+
+        <div id="blendRows">
+            <div class="blend-row">
+                <select name="blend_batch[]" class="form-select" required onchange="onBlendChange()">
+                    <option value="">-- Chọn --</option>
+                    {% for b in roasted_batches %}
+                    <option value="{{ b.id }}" data-kg="{{ b.kg }}">{{ b.label }} — {{ b.kg }}kg</option>
+                    {% endfor %}
+                </select>
+                <input type="number" name="blend_pct[]" class="form-input blend-pct" placeholder="%" min="0" max="100"
+                    step="0.1" style="width:70px" oninput="onBlendChange()">
+                <input type="number" name="blend_kg[]" class="form-input blend-kg" placeholder="kg" min="0" step="0.01"
+                    style="width:100px" oninput="onBlendChange()">
+                <span class="blend-avail"
+                    style="width:80px;text-align:center;font-size:12px;color:var(--text-secondary)">—</span>
+            </div>
+            <div class="blend-row">
+                <select name="blend_batch[]" class="form-select" required onchange="onBlendChange()">
+                    <option value="">-- Chọn --</option>
+                    {% for b in roasted_batches %}
+                    <option value="{{ b.id }}" data-kg="{{ b.kg }}">{{ b.label }} — {{ b.kg }}kg</option>
+                    {% endfor %}
+                </select>
+                <input type="number" name="blend_pct[]" class="form-input blend-pct" placeholder="%" min="0" max="100"
+                    step="0.1" style="width:70px" oninput="onBlendChange()">
+                <input type="number" name="blend_kg[]" class="form-input blend-kg" placeholder="kg" min="0" step="0.01"
+                    style="width:100px" oninput="onBlendChange()">
+                <span class="blend-avail"
+                    style="width:80px;text-align:center;font-size:12px;color:var(--text-secondary)">—</span>
+            </div>
+        </div>
+        <button type="button" class="btn btn-secondary" onclick="addBlendRow()" style="margin:8px 0">Thêm
+            batch</button>
+
+        <div class="form-group" style="margin-top:12px">
+            <label>Tổng kg *</label>
+            <input type="number" name="total_kg" class="form-input" required step="0.01" min="0.01" id="blendTotalKg"
+                oninput="onBlendChange()">
+        </div>
+        <div id="blendWarning" style="font-size:12px;color:#ef4444;margin-top:8px;display:none"></div>
+        <button type="submit" class="btn btn-primary" style="margin-top:12px" id="blendSubmitBtn">Tạo Blend</button>
+    </form>
+</div>
+
+<!-- TAB 2: Packaging -->
+<div class="card fp-panel" id="panelPack" style="display:none;border-top-left-radius:0;padding:20px">
+    <h3 style="margin:0 0 16px;font-size:15px;color:var(--text-primary)">Đóng Gói Thành Phẩm</h3>
+    {% if pack_options %}
+    <form method="post" action="{% url 'packaging_create' %}">
+        {% csrf_token %}
+        <div class="form-grid">
+            <div class="form-group">
+                <label> Chọn sản phẩm *</label>
+                <select name="finished_product" class="form-select" required id="packProduct"
+                    onchange="updatePackInfo()">
+                    <option value="">-- Chọn --</option>
+                    {% for opt in pack_options %}
+                    <option value="{{ opt.id }}" data-maxkg="{{ opt.max_kg }}">
+                        {{ opt.name }} — còn {{ opt.max_kg }} kg chưa đóng
+                    </option>
+                    {% endfor %}
+                </select>
+                <div id="packMaxInfo" style="margin-top:6px;font-size:12px;color:var(--text-secondary)"></div>
+            </div>
+            <div class="form-group">
+                <label>Loại túi *</label>
+                <select name="bag_type" class="form-select" required id="packBagType" onchange="calcBags()">
+                    <option value="5kg">Túi 5kg</option>
+                    <option value="1kg">Túi 1kg</option>
+                    <option value="200g">Túi 200g</option>
+                    <option value="125g">Túi 125g</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Số lượng túi *</label>
+                <input type="number" name="bag_quantity" class="form-input" required min="1" id="packQty"
+                    oninput="calcBags()">
+            </div>
+            <div class="form-group">
+                <label>Tổng kg sẽ đóng</label>
+                <div id="packCalcResult" style="font-size:20px;font-weight:700;color:#60a5fa;padding:8px 0">—</div>
+                <div id="packWarning" style="font-size:12px;color:#ef4444;display:none"></div>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="margin-top:12px" id="packSubmitBtn"> Đóng Gói</button>
+    </form>
+    {% else %}
+    <div style="text-align:center;color:var(--text-secondary);padding:40px">
+        Chưa có thành phẩm nào cần đóng gói. Hãy tạo thành phẩm trước.
+    </div>
+    {% endif %}
+</div>
+
+<!-- TAB 3: Inventory + Traceability -->
+<div class="card fp-panel" id="panelInv" style="display:none;border-top-left-radius:0;padding:20px">
+    <h3 style="margin:0 0 16px;font-size:15px;color:var(--text-primary)">Tồn Kho Thành Phẩm</h3>
+    {% include 'roasting/_search_filter_bar.html' with search_placeholder='Tìm sản phẩm, mã, GTIN...' table_id='fpInvTable' %}
+    {% if product_data %}
+    <div class="data-table-container">
+        <table class="data-table" id="fpInvTable">
+            <thead>
+                <tr>
+                    <th style="width:110px">Mã</th>
+                    <th>Tên Sản Phẩm</th>
+                    <th style="width:65px">Loại</th>
+                    <th style="width:120px">Mã GTIN</th>
+                    <th style="width:80px;text-align:right">Tổng (kg)</th>
+                    <th style="width:85px;text-align:right">Chưa Đóng</th>
+                    <th>Mã SKU</th>
+                    <th style="width:70px;text-align:right">Số Túi</th>
+                    <th style="width:90px;text-align:right">Đã Đóng (kg)</th>
+                    <th style="width:90px">Người Tạo</th>
+                    <th style="width:30px"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for pd in product_data %}
+                <tr onclick="toggleTrace('trace{{ pd.fp.id }}')" style="cursor:pointer"
+                    onmouseover="this.style.background='var(--bg-tertiary)'" onmouseout="this.style.background=''"
+                    data-searchable="{{ pd.fp.code }} {{ pd.fp.name }} {{ pd.fp.gtin }} {{ pd.fp.blend_type }}"
+                    data-date="{{ pd.fp.created_at|date:'Y-m-d' }}">
+                    <td><strong style="color:#60a5fa;font-size:12px">{{ pd.fp.code }}</strong></td>
+                    <td><strong>{{ pd.fp.name }}</strong></td>
+                    <td>{% if pd.fp.blend_type == 'single' %}<span class="badge badge-single">Single</span>{% else %}<span class="badge badge-blend">Blend</span>{% endif %}</td>
+                    <td onclick="event.stopPropagation()">
+                        <div class="gtin-cell">
+                            <input type="text" class="gtin-input" value="{{ pd.fp.gtin }}" placeholder="—"
+                                maxlength="14" data-fp-id="{{ pd.fp.id }}" onchange="saveGtin(this, {{ pd.fp.id }})"
+                                style="width:110px;padding:4px 6px;font-size:11px;border:1px solid transparent;background:transparent;color:var(--text-primary);border-radius:4px;font-family:monospace"
+                                onfocus="this.style.borderColor='var(--accent-primary, #c8956c)';this.style.background='var(--bg-primary, #fff)'"
+                                onblur="this.style.borderColor='transparent';this.style.background='transparent'">
+                        </div>
+                    </td>
+                    <td style="text-align:right"><strong>{{ pd.fp.total_kg }}</strong></td>
+                    <td style="text-align:right;color:#f59e0b">{{ pd.fp.unpackaged_kg }}</td>
+                    <td style="font-size:12px">{% for pk in pd.packs %}<span style="color:#10b981">{{ pk.sku }}</span>{% if not forloop.last %}<br>{% endif %}{% endfor %}{% if not pd.packs %}<span
+                            style="color:var(--text-secondary)">—</span>{% endif %}</td>
+                    <td style="text-align:right;font-weight:600">{% for pk in pd.packs %}{{ pk.qty }}{% if not forloop.last %}<br>{% endif %}{% endfor %}{% if not pd.packs %}<span
+                            style="color:var(--text-secondary)">—</span>{% endif %}</td>
+                    <td style="text-align:right;font-weight:600;color:#10b981">{% for pk in pd.packs %}{{ pk.kg }}{% if not forloop.last %}<br>{% endif %}{% endfor %}{% if not pd.packs %}<span
+                            style="color:var(--text-secondary)">—</span>{% endif %}</td>
+                    <td style="font-size:11px;color:var(--text-secondary)">{{ pd.created_by }}</td>
+                    <td style="text-align:center;color:var(--text-secondary)" id="traceArrow{{ pd.fp.id }}">&#9656;</td>
+                </tr>
+                <tr id="trace{{ pd.fp.id }}" style="display:none">
+                    <td colspan="11" style="padding:0;background:var(--bg-secondary)">
+                        <div style="padding:16px 20px">
+                            <!-- Section: Lịch Sử Rang -->
+                            <div style="margin-bottom:16px">
+                                <h4
+                                    style="margin:0 0 8px;font-size:13px;color:#818cf8;font-weight:600;letter-spacing:.3px;text-transform:uppercase">
+                                    Lịch Sử Rang</h4>
+                                {% if pd.trace %}
+                                <table class="data-table" style="font-size:12px;margin:0">
+                                    <thead>
+                                        <tr>
+                                            <th>Mã Mẻ Rang</th>
+                                            <th>Ngày Rang</th>
+                                            <th>Nhân Xanh</th>
+                                            <th>Thành Phẩm Rang</th>
+                                            <th>Nhân Viên Rang</th>
+                                            <th>Máy Rang</th>
+                                            <th style="text-align:right">Thời Gian</th>
+                                            <th style="text-align:right">Yield</th>
+                                            <th style="text-align:right">Tỷ Lệ</th>
+                                            <th style="text-align:right">Kg Sử Dụng</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for t in pd.trace %}
+                                        <tr>
+                                            <td><strong style="color:#60a5fa">{{ t.batch_code }}</strong></td>
+                                            <td>{{ t.roast_date }}</td>
+                                            <td><strong>{{ t.green_source }}</strong></td>
+                                            <td>{{ t.roasted_name }}</td>
+                                            <td><strong>{{ t.roaster }}</strong></td>
+                                            <td>{{ t.machine }}</td>
+                                            <td style="text-align:right">{{ t.duration }} phút</td>
+                                            <td style="text-align:right">{{ t.yield }}%</td>
+                                            <td style="text-align:right">{{ t.pct }}%</td>
+                                            <td style="text-align:right"><strong>{{ t.kg }} kg</strong></td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                                {% else %}
+                                <div style="color:var(--text-secondary);font-size:12px;padding:8px 0">Không có dữ liệu
+                                    rang
+                                </div>
+                                {% endif %}
+                            </div>
+
+                            <!-- Section: Đóng Gói & Nhân Sự -->
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+                                <div>
+                                    <h4
+                                        style="margin:0 0 8px;font-size:13px;color:#10b981;font-weight:600;letter-spacing:.3px;text-transform:uppercase">
+                                        Lịch Sử Đóng Gói</h4>
+                                    {% if pd.pack_history %}
+                                    <table class="data-table" style="font-size:12px;margin:0">
+                                        <thead>
+                                            <tr>
+                                                <th>Ngày</th>
+                                                <th>Loại Túi</th>
+                                                <th style="text-align:right">Số Túi</th>
+                                                <th style="text-align:right">Tổng Kg</th>
+                                                <th>Nhân Viên</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for ph in pd.pack_history %}
+                                            <tr>
+                                                <td>{{ ph.date }}</td>
+                                                <td>{{ ph.bag }}</td>
+                                                <td style="text-align:right">{{ ph.qty }}</td>
+                                                <td style="text-align:right"><strong>{{ ph.kg }} kg</strong></td>
+                                                <td>{{ ph.by }}</td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                    {% else %}
+                                    <div style="color:var(--text-secondary);font-size:12px;padding:8px 0">Chưa đóng gói
+                                    </div>
+                                    {% endif %}
+                                </div>
+                                <div>
+                                    <h4
+                                        style="margin:0 0 8px;font-size:13px;color:var(--text-secondary);font-weight:600;letter-spacing:.3px;text-transform:uppercase">
+                                        Thông Tin Tạo Sản Phẩm</h4>
+                                    <table class="data-table" style="font-size:12px;margin:0">
+                                        <thead>
+                                            <tr>
+                                                <th>Người Tạo</th>
+                                                <th>Ngày Tạo</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td><strong>{{ pd.created_by }}</strong></td>
+                                                <td>{{ pd.fp.created_at|date:"d/m/Y H:i" }}</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <div
+                                style="text-align:right;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
+                                <form method="post" action="{% url 'finished_product_delete' pd.fp.id %}"
+                                    style="display:inline" id="delFP{{ pd.fp.id }}">
+                                    {% csrf_token %}
+                                    <button type="button" class="btn btn-sm"
+                                        style="background:rgba(239,68,68,.08);color:#f87171;border:1px solid rgba(239,68,68,.15);font-size:11px;cursor:pointer;padding:4px 12px;border-radius:6px"
+                                        onclick="confirmDel('delFP{{ pd.fp.id }}','Xoá {{ pd.fp.name }}?')">Xoá sản
+                                        phẩm</button>
+                                </form>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div style="text-align:center;color:var(--text-secondary);padding:40px">
+        Chưa có thành phẩm nào.
+    </div>
+    {% endif %}
+</div>
+
+<style>
+    /* Infographic boxes */
+    .info-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        margin-bottom: 20px
+    }
+
+    .info-box {
+        background: var(--bg-primary);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        overflow: hidden
+    }
+
+    .info-box-header {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 16px 20px
+    }
+
+    .info-box-header.amber {
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(245, 158, 11, 0.04))
+    }
+
+    .info-box-header.green {
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(16, 185, 129, 0.04))
+    }
+
+    .info-box-icon {
+        font-size: 28px
+    }
+
+    .info-box-title {
+        font-size: 13px;
+        color: var(--text-secondary);
+        font-weight: 500
+    }
+
+    .info-box-total {
+        font-size: 22px;
+        font-weight: 700;
+        color: var(--text-primary);
+        margin-top: 2px
+    }
+
+    .info-box-body {
+        padding: 12px 16px
+    }
+
+    .info-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px
+    }
+
+    .info-table th {
+        text-align: left;
+        padding: 6px 8px;
+        color: var(--text-secondary);
+        font-weight: 500;
+        font-size: 11px;
+        text-transform: uppercase;
+        border-bottom: 1px solid var(--border)
+    }
+
+    .info-table td {
+        padding: 8px 8px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.08)
+    }
+
+    .info-empty {
+        text-align: center;
+        color: var(--text-secondary);
+        padding: 20px;
+        font-size: 13px
+    }
+
+    /* Badges */
+    .badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 10px;
+        font-size: 11px;
+        font-weight: 600
+    }
+
+    .badge-single {
+        background: rgba(96, 165, 250, 0.15);
+        color: #60a5fa
+    }
+
+    .badge-blend {
+        background: rgba(245, 158, 11, 0.15);
+        color: #f59e0b
+    }
+
+    /* SKU rows */
+    .sku-row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 2px 0;
+        font-size: 12px
+    }
+
+    .sku-name {
+        font-weight: 600;
+        color: var(--text-primary)
+    }
+
+    .sku-qty {
+        color: var(--text-secondary)
+    }
+
+    .sku-kg {
+        color: #10b981;
+        font-weight: 500
+    }
+
+    /* Tabs */
+    .fp-tabs {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 0;
+        padding: 0 4px;
+        border-bottom: 2px solid var(--border)
+    }
+
+    .fp-tab {
+        padding: 14px 30px;
+        background: var(--bg-secondary);
+        border: 1px solid var(--border);
+        border-bottom: 2px solid transparent;
+        border-radius: 8px 8px 0 0;
+        margin-bottom: -2px;
+        color: var(--text-secondary);
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.3px;
+        transition: all .2s
+    }
+
+    .fp-tab:hover {
+        color: #fff;
+        background: var(--bg-tertiary);
+        border-color: rgba(200, 149, 108, 0.3)
+    }
+
+    .fp-tab.active {
+        color: #f5a623;
+        background: linear-gradient(180deg, rgba(245, 166, 35, 0.12) 0%, transparent 100%);
+        border-color: #f5a623;
+        border-bottom-color: #f5a623;
+        box-shadow: 0 -2px 10px rgba(245, 166, 35, 0.2)
+    }
+
+    /* Forms */
+    .blend-type-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        padding: 16px 24px;
+        background: var(--bg-secondary);
+        border: 2px solid var(--border);
+        border-radius: var(--radius-lg);
+        cursor: pointer;
+        color: var(--text-secondary);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        transition: all .2s;
+        min-width: 160px
+    }
+
+    .blend-type-btn:hover {
+        border-color: rgba(96, 165, 250, 0.4)
+    }
+
+    .blend-type-btn.active {
+        border-color: #60a5fa;
+        background: rgba(96, 165, 250, 0.1);
+        color: var(--text-primary)
+    }
+
+
+    .form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px
+    }
+
+    .stat-card {
+        background: var(--bg-primary);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: 16px 20px;
+        text-align: center
+    }
+
+    .stat-value {
+        font-size: 24px;
+        font-weight: 700;
+        color: var(--text-primary)
+    }
+
+    .stat-label {
+        font-size: 12px;
+        color: var(--text-secondary);
+        margin-top: 4px
+    }
+
+    /* Blend lock toggle */
+    .blend-lock-btn {
+        padding: 8px 16px;
+        background: var(--bg-secondary);
+        border: 2px solid var(--border);
+        border-radius: var(--radius-sm);
+        color: var(--text-secondary);
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        transition: all .2s
+    }
+
+    .blend-lock-btn:hover {
+        border-color: rgba(96, 165, 250, 0.4)
+    }
+
+    .blend-lock-btn.active {
+        border-color: #60a5fa;
+        background: rgba(96, 165, 250, 0.12);
+        color: #60a5fa
+    }
+
+    .blend-row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 8px
+    }
+
+    .blend-row select {
+        flex: 1
+    }
+</style>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/search_filter.js' %}"></script>
+<script>
+    function confirmDel(fid, msg) {
+        setTimeout(function () {
+            if (confirm(msg)) document.getElementById(fid).submit();
+        }, 50);
+    }
+    function fpTab(t) {
+        var panels = document.querySelectorAll('.fp-panel');
+        var tabs = document.querySelectorAll('.fp-tab');
+        for (var i = 0; i < panels.length; i++)panels[i].style.display = 'none';
+        for (var i = 0; i < tabs.length; i++)tabs[i].classList.remove('active');
+        var ids = { blend: 'panelBlend', pack: 'panelPack', inv: 'panelInv' };
+        var tids = { blend: 'tabBlend', pack: 'tabPack', inv: 'tabInv' };
+        document.getElementById(ids[t]).style.display = 'block';
+        document.getElementById(tids[t]).classList.add('active');
+    }
+    function toggleTrace(id) {
+        var el = document.getElementById(id);
+        var arrow = document.getElementById(id.replace('trace', 'traceArrow'));
+        if (el.style.display === 'none') {
+            el.style.display = 'table-row';
+            if (arrow) arrow.innerHTML = '&#9662;';
+        } else {
+            el.style.display = 'none';
+            if (arrow) arrow.innerHTML = '&#9656;';
+        }
+    }
+
+    function setBlendType(type) {
+        document.getElementById('btnSingle').classList.toggle('active', type === 'single');
+        document.getElementById('btnBlend').classList.toggle('active', type === 'blend');
+        document.getElementById('formSingle').style.display = type === 'single' ? '' : 'none';
+        document.getElementById('formBlend').style.display = type === 'blend' ? '' : 'none';
+    }
+
+    function autoFillSingle() {
+        var sel = document.getElementById('singleBatchSelect');
+        var opt = sel.options[sel.selectedIndex];
+        if (!opt.value) return;
+        var name = opt.getAttribute('data-name') || '';
+        var clean = name.replace(/^Roasted_[A-Z]_/, '');
+        var maxKg = opt.getAttribute('data-kg') || '0';
+        document.getElementById('singleName').value = clean;
+        document.getElementById('singleKg').value = maxKg;
+        document.getElementById('singleKg').max = maxKg;
+        document.getElementById('singleMaxInfo').textContent = 'Tối đa: ' + maxKg + ' kg';
+        validateSingle();
+    }
+
+    function validateSingle() {
+        var sel = document.getElementById('singleBatchSelect');
+        var opt = sel.options[sel.selectedIndex];
+        if (!opt || !opt.value) return;
+        var maxKg = parseFloat(opt.getAttribute('data-kg')) || 0;
+        var inputKg = parseFloat(document.getElementById('singleKg').value) || 0;
+        var warn = document.getElementById('singleWarning');
+        var btn = document.getElementById('singleSubmitBtn');
+        if (inputKg > maxKg) {
+            warn.style.display = 'block';
+            warn.textContent = 'Vượt quá ' + maxKg + ' kg có sẵn!';
+            btn.disabled = true; btn.style.opacity = '0.5';
+        } else {
+            warn.style.display = 'none';
+            btn.disabled = false; btn.style.opacity = '1';
+        }
+    }
+
+    function addBlendRow() {
+        var container = document.getElementById('blendRows');
+        var first = container.querySelector('.blend-row');
+        var clone = first.cloneNode(true);
+        clone.querySelector('select').value = '';
+        clone.querySelector('.blend-pct').value = '';
+        clone.querySelector('.blend-kg').value = '';
+        clone.querySelector('.blend-avail').textContent = '—';
+        // Wire events
+        clone.querySelector('select').onchange = onBlendChange;
+        clone.querySelector('.blend-pct').oninput = onBlendChange;
+        clone.querySelector('.blend-kg').oninput = onBlendChange;
+        container.appendChild(clone);
+        applyLockState();
+    }
+
+    var blendLockMode = 'pct'; // 'pct' = lock %, 'kg' = lock kg
+
+    function setLockMode(mode) {
+        blendLockMode = mode;
+        document.getElementById('lockPctBtn').classList.toggle('active', mode === 'pct');
+        document.getElementById('lockKgBtn').classList.toggle('active', mode === 'kg');
+        var hint = document.getElementById('lockModeHint');
+        var totalInput = document.getElementById('blendTotalKg');
+        if (mode === 'pct') {
+            hint.textContent = 'Nhập tỷ lệ % + tổng kg → tự tính kg mỗi thành phần';
+            totalInput.readOnly = false;
+            totalInput.style.opacity = '1';
+        } else {
+            hint.textContent = 'Nhập kg từng thành phần → tự tính tỷ lệ % và tổng kg';
+            totalInput.readOnly = true;
+            totalInput.style.opacity = '0.6';
+        }
+        applyLockState();
+        onBlendChange();
+    }
+
+    function applyLockState() {
+        var rows = document.querySelectorAll('#blendRows .blend-row');
+        rows.forEach(function (row) {
+            var pctInput = row.querySelector('.blend-pct');
+            var kgInput = row.querySelector('.blend-kg');
+            if (blendLockMode === 'pct') {
+                pctInput.readOnly = false; pctInput.style.opacity = '1';
+                kgInput.readOnly = true; kgInput.style.opacity = '0.6';
+                kgInput.style.background = 'rgba(96,165,250,0.08)';
+                pctInput.style.background = '';
+            } else {
+                pctInput.readOnly = true; pctInput.style.opacity = '0.6';
+                pctInput.style.background = 'rgba(96,165,250,0.08)';
+                kgInput.readOnly = false; kgInput.style.opacity = '1';
+                kgInput.style.background = '';
+            }
+        });
+    }
+
+    function onBlendChange() {
+        var rows = document.querySelectorAll('#blendRows .blend-row');
+        var totalInput = document.getElementById('blendTotalKg');
+        var warn = document.getElementById('blendWarning');
+        var btn = document.getElementById('blendSubmitBtn');
+        var errors = [];
+
+        if (blendLockMode === 'pct') {
+            // Lock %: user enters % and total → calc kg per row
+            var totalKg = parseFloat(totalInput.value) || 0;
+            rows.forEach(function (row) {
+                var sel = row.querySelector('select');
+                var opt = sel.options[sel.selectedIndex];
+                var pct = parseFloat(row.querySelector('.blend-pct').value) || 0;
+                var kgInput = row.querySelector('.blend-kg');
+                var availSpan = row.querySelector('.blend-avail');
+                var needed = totalKg * pct / 100;
+                kgInput.value = needed ? needed.toFixed(2) : '';
+
+                if (opt && opt.value) {
+                    var batchKg = parseFloat(opt.getAttribute('data-kg')) || 0;
+                    availSpan.textContent = batchKg + 'kg';
+                    if (needed > batchKg) {
+                        availSpan.style.color = '#ef4444';
+                        availSpan.style.fontWeight = '700';
+                        var label = opt.textContent.split('—')[0].trim();
+                        errors.push(label + ': cần ' + needed.toFixed(1) + 'kg nhưng chỉ có ' + batchKg + 'kg');
+                    } else {
+                        availSpan.style.color = '#10b981';
+                        availSpan.style.fontWeight = '600';
+                    }
+                } else {
+                    availSpan.textContent = '—';
+                    availSpan.style.color = 'var(--text-muted)';
+                }
+            });
+        } else {
+            // Lock kg: user enters kg per row → calc % and total
+            var sumKg = 0;
+            rows.forEach(function (row) {
+                sumKg += parseFloat(row.querySelector('.blend-kg').value) || 0;
+            });
+            totalInput.value = sumKg ? sumKg.toFixed(2) : '';
+
+            rows.forEach(function (row) {
+                var sel = row.querySelector('select');
+                var opt = sel.options[sel.selectedIndex];
+                var kg = parseFloat(row.querySelector('.blend-kg').value) || 0;
+                var pctInput = row.querySelector('.blend-pct');
+                var availSpan = row.querySelector('.blend-avail');
+                pctInput.value = sumKg > 0 ? (kg / sumKg * 100).toFixed(1) : '';
+
+                if (opt && opt.value) {
+                    var batchKg = parseFloat(opt.getAttribute('data-kg')) || 0;
+                    availSpan.textContent = batchKg + 'kg';
+                    if (kg > batchKg) {
+                        availSpan.style.color = '#ef4444';
+                        availSpan.style.fontWeight = '700';
+                        var label = opt.textContent.split('—')[0].trim();
+                        errors.push(label + ': cần ' + kg.toFixed(1) + 'kg nhưng chỉ có ' + batchKg + 'kg');
+                    } else {
+                        availSpan.style.color = '#10b981';
+                        availSpan.style.fontWeight = '600';
+                    }
+                } else {
+                    availSpan.textContent = '—';
+                    availSpan.style.color = 'var(--text-muted)';
+                }
+            });
+        }
+
+        if (errors.length > 0) {
+            warn.style.display = 'block';
+            warn.innerHTML = 'Vượt quá tồn kho:<br>' + errors.join('<br>');
+            btn.disabled = true; btn.style.opacity = '0.5';
+        } else {
+            warn.style.display = 'none';
+            btn.disabled = false; btn.style.opacity = '1';
+        }
+    }
+
+    // ── Packaging logic with max kg validation ──
+    var bagWeights = { '5kg': 5, '1kg': 1, '200g': 0.2, '125g': 0.125 };
+    var currentMaxKg = 0;
+
+    function updatePackInfo() {
+        var sel = document.getElementById('packProduct');
+        var opt = sel.options[sel.selectedIndex];
+        if (!opt || !opt.value) { currentMaxKg = 0; return; }
+        currentMaxKg = parseFloat(opt.getAttribute('data-maxkg')) || 0;
+        document.getElementById('packMaxInfo').textContent = 'Tối đa: ' + currentMaxKg + ' kg có thể đóng gói';
+        calcBags();
+    }
+
+    function calcBags() {
+        var bt = document.getElementById('packBagType').value;
+        var qty = parseInt(document.getElementById('packQty').value) || 0;
+        var w = bagWeights[bt] || 0;
+        var total = w * qty;
+        var resultEl = document.getElementById('packCalcResult');
+        var warnEl = document.getElementById('packWarning');
+        var btn = document.getElementById('packSubmitBtn');
+
+        resultEl.textContent = total.toFixed(2) + ' kg';
+
+        if (currentMaxKg > 0 && total > currentMaxKg) {
+            resultEl.style.color = '#ef4444';
+            warnEl.style.display = 'block';
+            warnEl.textContent = 'Vượt quá ' + currentMaxKg + ' kg có sẵn! Giảm số túi.';
+            btn.disabled = true;
+            btn.style.opacity = '0.5';
+        } else {
+            resultEl.style.color = '#60a5fa';
+            warnEl.style.display = 'none';
+            btn.disabled = false;
+            btn.style.opacity = '1';
+        }
+    }
+
+    // ── Save GTIN inline ──
+    function saveGtin(input, fpId) {
+        var gtin = input.value.trim();
+        // Get CSRF token from cookie (Django standard)
+        var csrfToken = '';
+        var cookies = document.cookie.split(';');
+        for (var i = 0; i < cookies.length; i++) {
+            var c = cookies[i].trim();
+            if (c.startsWith('csrftoken=')) {
+                csrfToken = c.substring('csrftoken='.length);
+                break;
+            }
+        }
+        var fd = new FormData();
+        fd.append('gtin', gtin);
+        fetch('/finished-products/' + fpId + '/gtin/', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrfToken },
+            body: fd,
+        }).then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (data.error) {
+                    alert(data.error);
+                    return;
+                }
+                input.style.borderColor = '#10b981';
+                setTimeout(function () { input.style.borderColor = 'transparent'; }, 1500);
+            })
+            .catch(function () { alert('Lỗi kết nối'); });
+    }
+</script>
+{% endblock %}

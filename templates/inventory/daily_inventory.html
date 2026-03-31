@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+{% load num_filters %}
+{% block title %}Tồn Kho Ngày {{ target_date|date:"d/m/Y" }}{% endblock %}
+{% block page_title %}📦 Tồn Kho Đầu Ngày — {{ target_date|date:"d/m/Y" }}{% endblock %}
+
+{% block page_actions %}
+<form method="get" style="display:flex;gap:8px;align-items:center">
+    <input type="date" name="date" class="form-input" value="{{ target_date|date:'Y-m-d' }}"
+        style="width:160px;padding:6px 10px">
+    <button class="btn btn-secondary btn-sm" type="submit">Xem</button>
+</form>
+{% endblock %}
+
+{% block content %}
+{% if not summary.has_data %}
+<div class="empty-state">
+    <div class="empty-state-icon">📦</div>
+    <p class="empty-state-text">Chưa có dữ liệu tồn kho cho ngày {{ target_date|date:"d/m/Y" }}</p>
+    {% if user.role != 'roaster' %}
+    <a href="{% url 'upload_inventory' %}" class="btn btn-primary">📤 Upload Excel</a>
+    {% endif %}
+</div>
+{% else %}
+
+<!-- Summary Cards -->
+<div class="stat-grid">
+    <div class="stat-card">
+        <div class="stat-icon">🌿</div>
+        <div class="stat-label">Tồn kho nhân xanh (mở)</div>
+        <div class="stat-value">{{ summary.total_opening_green_kg|fmtnum:1 }} <span class="stat-unit">kg</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon">☕</div>
+        <div class="stat-label">Tồn kho đã rang (mở)</div>
+        <div class="stat-value">{{ summary.total_opening_roasted_kg|fmtnum:1 }} <span class="stat-unit">kg</span>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon">🔥</div>
+        <div class="stat-label">Đã sử dụng hôm nay</div>
+        <div class="stat-value">{{ summary.total_green_used_kg|fmtnum:1 }} <span class="stat-unit">kg</span></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon">✅</div>
+        <div class="stat-label">Nhân xanh còn lại</div>
+        <div class="stat-value"
+            style="color:{% if summary.current_green_stock_kg < 10 %}var(--danger){% else %}var(--success){% endif %}">
+            {{ summary.current_green_stock_kg|fmtnum:1 }} <span class="stat-unit">kg</span>
+        </div>
+    </div>
+</div>
+
+<!-- Green Beans Table -->
+<div class="card" style="margin-bottom:20px">
+    <div class="card-header">
+        <span class="card-title">🌿 Nhân Xanh (Green)</span>
+    </div>
+    <div class="data-table-container">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Tên sản phẩm</th>
+                    <th>Tồn kho mở (kg)</th>
+                    <th>Đã dùng (kg)</th>
+                    <th>Còn lại (kg)</th>
+                    <th>Trạng thái</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in summary.green_items %}
+                <tr>
+                    <td><strong>{{ item.product_name }}</strong></td>
+                    <td>{{ item.opening_kg|fmtnum:2 }}</td>
+                    <td>{{ item.used_kg|fmtnum:2 }}</td>
+                    <td>{{ item.available_kg|fmtnum:2 }}</td>
+                    <td>
+                        {% if item.available_kg <= 0 %} <span class="badge badge-danger">Hết</span>
+                            {% elif item.available_kg < item.opening_kg %} <span class="badge badge-warning">Đang
+                                dùng</span>
+                                {% else %}
+                                <span class="badge badge-success">Đầy đủ</span>
+                                {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" style="text-align:center;color:var(--text-secondary)">Không có nhân xanh</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Roasted Table -->
+<div class="card">
+    <div class="card-header">
+        <span class="card-title">☕ Đã Rang (Roasted)</span>
+    </div>
+    <div class="data-table-container">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Tên sản phẩm</th>
+                    <th>Số lượng (kg)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in summary.roasted_items %}
+                <tr>
+                    <td><strong>{{ item.product_name }}</strong></td>
+                    <td>{{ item.quantity_kg|fmtnum:2 }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="2" style="text-align:center;color:var(--text-secondary)">Không có sản phẩm đã rang</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

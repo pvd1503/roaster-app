@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% load num_filters %}
+{% block title %}Danh Sách Phiếu Nhập{% endblock %}
+
+{% block extra_css %}
+<style>
+    .receipt-grid {
+        display: grid;
+        gap: 16px;
+        margin-top: 16px
+    }
+
+    .receipt-card {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px;
+        transition: all .2s;
+        border-left: 3px solid #10b981
+    }
+
+    .receipt-card:hover {
+        border-color: rgba(56, 189, 248, .3);
+        transform: translateY(-1px)
+    }
+
+    .receipt-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px
+    }
+
+    .receipt-code {
+        font-weight: 700;
+        font-size: 1.1rem;
+        color: #10b981
+    }
+
+    .receipt-date {
+        color: var(--text-secondary);
+        font-size: .85rem
+    }
+
+    .receipt-meta {
+        display: flex;
+        gap: 20px;
+        font-size: .85rem;
+        color: var(--text-secondary)
+    }
+
+    .receipt-items {
+        margin-top: 12px;
+        border-top: 1px solid rgba(255, 255, 255, .06);
+        padding-top: 12px
+    }
+
+    .receipt-items table {
+        width: 100%;
+        font-size: .85rem
+    }
+
+    .receipt-items th {
+        text-align: left;
+        padding: 4px 8px;
+        color: var(--text-secondary);
+        font-weight: 500
+    }
+
+    .receipt-items td {
+        padding: 4px 8px
+    }
+
+    .empty-state {
+        text-align: center;
+        padding: 60px 20px;
+        color: var(--text-secondary)
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
+    <h1 style="font-size:1.5rem;font-weight:700">📋 Phiếu Nhập Hàng</h1>
+    <a href="{% url 'goods_receipt_create' %}"
+        style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;text-decoration:none;padding:10px 20px;border-radius:10px;font-weight:600;font-size:.9rem">+
+        Tạo phiếu nhập</a>
+</div>
+
+{% if receipts %}
+<div class="receipt-grid">
+    {% for r in receipts %}
+    <div class="receipt-card">
+        <div class="receipt-head">
+            <span class="receipt-code">{{ r.receipt_code }}</span>
+            <span class="receipt-date">{{ r.receipt_date|date:"d/m/Y" }}</span>
+        </div>
+        <div class="receipt-meta">
+            {% if r.supplier %}<span>🏭 {{ r.supplier }}</span>{% endif %}
+            <span>📦 {{ r.total_items }} mặt hàng</span>
+            {% if r.note %}<span>📝 {{ r.note }}</span>{% endif %}
+        </div>
+        <div class="receipt-items">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Hàng hoá</th>
+                        <th>SL</th>
+                        <th>ĐVT</th>
+                        <th>Đơn giá</th>
+                        <th>Thành tiền</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in r.items.all %}
+                    <tr>
+                        <td>{{ item.item.name }}</td>
+                        <td>{{ item.quantity }}</td>
+                        <td style="color:var(--text-secondary)">{{ item.item.unit_name }}</td>
+                        <td>{{ item.unit_price|fmtnum:0 }}</td>
+                        <td style="font-weight:600;color:#10b981">{{ item.subtotal|fmtnum:0 }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+    <div style="font-size:3rem;margin-bottom:12px">📥</div>
+    <p>Chưa có phiếu nhập nào</p>
+    <a href="{% url 'goods_receipt_create' %}" style="color:#10b981">Tạo phiếu nhập đầu tiên →</a>
+</div>
+{% endif %}
+{% endblock %}

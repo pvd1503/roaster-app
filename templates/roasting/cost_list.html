@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% load num_filters %}
+{% block title %}Chi Phí{% endblock %}
+{% block page_title %}Quản Lý Chi Phí Sản Xuất{% endblock %}
+
+{% block page_actions %}
+<a href="{% url 'cost_create' %}" class="btn btn-primary btn-sm">+ Thêm chi phí</a>
+{% endblock %}
+
+{% block content %}
+<div class="data-table-container">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Ngày</th>
+                <th>Đóng gói</th>
+                <th>Điện</th>
+                <th>Dụng cụ</th>
+                <th>Khác</th>
+                <th>Tổng</th>
+                <th>Batch</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for c in costs %}
+            <tr>
+                <td>{{ c.date }}</td>
+                <td>{{ c.packaging_cost|fmtnum:0 }} ₫</td>
+                <td>{{ c.electricity_cost|fmtnum:0 }} ₫</td>
+                <td>{{ c.tool_cost|fmtnum:0 }} ₫</td>
+                <td>{{ c.other_cost|fmtnum:0 }} ₫</td>
+                <td><strong>{{ c.total|fmtnum:0 }} ₫</strong></td>
+                <td>{% if c.related_batch %}{{ c.related_batch.batch_code }}{% else %}-{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="7" class="empty-state">Chưa có dữ liệu chi phí</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+{% block title %}Người Dùng{% endblock %}
+{% block page_title %}Quản Lý Người Dùng{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom:20px">
+    <div class="card-header">
+        <span class="card-title">Thêm Người Dùng Mới</span>
+    </div>
+    <form method="post" action="{% url 'api_register' %}" id="addUserForm">
+        {% csrf_token %}
+        <div class="form-row">
+            <div class="form-group">
+                <label class="form-label">Tên đăng nhập *</label>
+                <input type="text" name="username" class="form-input" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Mật khẩu *</label>
+                <input type="password" name="password" class="form-input" required minlength="6">
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label class="form-label">Họ tên</label>
+                <input type="text" name="first_name" class="form-input" placeholder="Họ">
+            </div>
+            <div class="form-group">
+                <label class="form-label">&nbsp;</label>
+                <input type="text" name="last_name" class="form-input" placeholder="Tên">
+            </div>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Vai trò *</label>
+            <select name="role" class="form-select" required>
+                <option value="roaster">Roaster</option>
+                <option value="manager">Manager</option>
+                <option value="admin">Admin</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">+ Thêm người dùng</button>
+    </form>
+</div>
+
+<div class="data-table-container">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Username</th>
+                <th>Họ tên</th>
+                <th>Vai trò</th>
+                <th>Ngày tạo</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for u in users %}
+            <tr>
+                <td><strong>{{ u.username }}</strong></td>
+                <td>{{ u.get_full_name|default:"—" }}</td>
+                <td>
+                    <span
+                        class="badge {% if u.role == 'admin' %}badge-danger{% elif u.role == 'manager' %}badge-warning{% else %}badge-info{% endif %}">
+                        {{ u.get_role_display }}
+                    </span>
+                </td>
+                <td>{{ u.created_at|date:"Y-m-d H:i" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script>
+    document.getElementById('addUserForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const form = e.target;
+        const data = Object.fromEntries(new FormData(form));
+        delete data.csrfmiddlewaretoken;
+
+        try {
+            const resp = await fetch('/accounts/api/register/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}',
+                },
+                body: JSON.stringify(data)
+            });
+            if (resp.ok) {
+                window.location.reload();
+            } else {
+                const err = await resp.json();
+                alert('Lỗi: ' + JSON.stringify(err));
+            }
+        } catch (err) {
+            alert('Lỗi kết nối: ' + err.message);
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% load num_filters %}
+{% block title %}Mẻ Rang{% endblock %}
+{% block page_title %}Quản Lý Mẻ Rang{% endblock %}
+
+{% block page_actions %}
+<a href="{% url 'batch_create' %}" class="btn btn-primary btn-sm">+ Tạo mẻ rang</a>
+{% endblock %}
+
+{% block content %}
+<div class="data-table-container">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Mã batch</th>
+                <th>Ngày rang</th>
+                <th>Máy</th>
+                <th>Nhân viên</th>
+                <th>Nhân xanh (kg)</th>
+                <th>Output (kg)</th>
+                <th>Hao hụt</th>
+                <th>QC</th>
+                <th>Profile</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for b in batches %}
+            <tr>
+                <td><a href="{% url 'batch_detail' b.pk %}"><strong>{{ b.batch_code }}</strong></a></td>
+                <td>{{ b.roast_date }}</td>
+                <td>{{ b.machine.name }}</td>
+                <td>{{ b.roaster.get_full_name|default:b.roaster.username }}</td>
+                <td>{{ b.green_bean_used_kg|fmtnum:1 }}</td>
+                <td>{{ b.roasted_output_kg|fmtnum:1 }}</td>
+                <td>
+                    <span
+                        class="badge {% if b.loss_percent > 20 %}badge-danger{% elif b.loss_percent > 15 %}badge-warning{% else %}badge-success{% endif %}">
+                        {{ b.loss_percent|fmtnum:1 }}%
+                    </span>
+                </td>
+                <td>{{ b.qc_score }}/100</td>
+                <td>{{ b.profile_name }}</td>
+                <td style="white-space:nowrap">
+                    <a href="{% url 'batch_detail' b.pk %}" class="btn btn-secondary btn-sm">Chi tiết</a>
+                    <form method="post" action="{% url 'batch_delete' b.pk %}" style="display:inline">
+                        {% csrf_token %}
+                        <button type="button" class="btn btn-sm"
+                            style="background:transparent;color:var(--text-secondary);border:none;opacity:0.45;font-size:11px;cursor:pointer"
+                            onclick="if(confirm('Xoá mẻ {{ b.batch_code }}? Sẽ hoàn trả {{ b.green_bean_used_kg }}kg nhân xanh về tồn kho.'))this.closest('form').submit()">🗑️</button>
+                    </form>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="10" class="empty-state">Chưa có mẻ rang nào</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
